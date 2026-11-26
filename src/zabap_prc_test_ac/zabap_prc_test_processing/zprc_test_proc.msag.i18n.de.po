@@ -1,0 +1,26 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: MESS/ZPRC_TEST_PROC 004/TEXT, maxlen=73
+msgid "Forced error in &1"
+msgstr "Erzwungener Fehler in &1"
+
+#: MESS/ZPRC_TEST_PROC 001/TEXT, maxlen=73
+msgid "Message &1 &2 &3 &4"
+msgstr "Meldung &1 &2 &3 &4"
+
+#: MSAG/ZPRC_TEST_PROC/STEXT, maxlen=60
+msgid "PRC Test: Processing behavior"
+msgstr "PRC Test: Verarbeitungsverhalten"
+
+#: MESS/ZPRC_TEST_PROC 003/TEXT, maxlen=73
+msgid "Transition from &1 failed"
+msgstr "Übergang von &1 fehlgeschlagen"
+
+#: MESS/ZPRC_TEST_PROC 002/TEXT, maxlen=73
+msgid "Transition from &1 successful"
+msgstr "Übergang von &1 erfolgreich"

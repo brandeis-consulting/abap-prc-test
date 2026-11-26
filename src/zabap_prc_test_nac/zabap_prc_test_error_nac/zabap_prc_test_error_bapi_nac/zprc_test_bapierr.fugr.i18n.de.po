@@ -1,0 +1,18 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: LBT1/ZPRC_TEST_BAPIERR/AREAT 00001, maxlen=40
+msgid "PRC Test: BAPI error scenarios"
+msgstr "PRC Test: BAPI-Fehlerszenarien"
+
+#: FNC1/Z_PRC_TEST_BAPIERR ZPRC_TEST_BAPIERR/TFTIT 00001, maxlen=74
+msgid "PRC Test: Minimal BAPI with update task"
+msgstr "PRC Test: Minimaler BAPI mit Verbuchung"
+
+#: FNC1/Z_PRC_TEST_BAPIERR_UPDATE ZPRC_TEST_BAPIERR/TFTIT 00001, maxlen=74
+msgid "PRC Test: Update task module"
+msgstr "PRC Test: Verbuchungsbaustein"

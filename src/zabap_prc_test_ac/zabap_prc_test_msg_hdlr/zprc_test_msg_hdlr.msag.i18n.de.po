@@ -1,0 +1,26 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: MESS/ZPRC_TEST_MSG_HDLR 004/TEXT, maxlen=73
+msgid "Declared failure header &1"
+msgstr "Deklarierte Fehler-Kopfmeldung &1"
+
+#: MESS/ZPRC_TEST_MSG_HDLR 001/TEXT, maxlen=73
+msgid "Message &1"
+msgstr "Meldung &1"
+
+#: MSAG/ZPRC_TEST_MSG_HDLR/STEXT, maxlen=60
+msgid "PRC Test: Message handler"
+msgstr "PRC Test: Message Handler"
+
+#: MESS/ZPRC_TEST_MSG_HDLR 003/TEXT, maxlen=73
+msgid "Transition from &1 failed"
+msgstr "Übergang von &1 fehlgeschlagen"
+
+#: MESS/ZPRC_TEST_MSG_HDLR 002/TEXT, maxlen=73
+msgid "Transition from &1 successful"
+msgstr "Übergang von &1 erfolgreich"

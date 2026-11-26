@@ -1,0 +1,90 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: MESS/ZPRC_TEST_BAPIERR 013/TEXT, maxlen=73
+msgid "CALL_ABORT: MESSAGE A in BAPI"
+msgstr "CALL_ABORT: MESSAGE A im BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 014/TEXT, maxlen=73
+msgid "CALL_DUMP: MESSAGE X in BAPI"
+msgstr "CALL_DUMP: MESSAGE X im BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 004/TEXT, maxlen=73
+msgid "CALL_ERROR: First error from BAPI"
+msgstr "CALL_ERROR: Erster Fehler vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 007/TEXT, maxlen=73
+msgid "CALL_ERROR: Information from BAPI"
+msgstr "CALL_ERROR: Information vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 005/TEXT, maxlen=73
+msgid "CALL_ERROR: Second error from BAPI"
+msgstr "CALL_ERROR: Zweiter Fehler vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 006/TEXT, maxlen=73
+msgid "CALL_ERROR: Warning from BAPI"
+msgstr "CALL_ERROR: Warnung vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 008/TEXT, maxlen=73
+msgid "CALL_ERROR_WITH_UPDATE: First error from BAPI"
+msgstr "CALL_ERROR_WITH_UPDATE: Erster Fehler vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 011/TEXT, maxlen=73
+msgid "CALL_ERROR_WITH_UPDATE: Information from BAPI"
+msgstr "CALL_ERROR_WITH_UPDATE: Information vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 009/TEXT, maxlen=73
+msgid "CALL_ERROR_WITH_UPDATE: Second error from BAPI"
+msgstr "CALL_ERROR_WITH_UPDATE: Zweiter Fehler vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 010/TEXT, maxlen=73
+msgid "CALL_ERROR_WITH_UPDATE: Warning from BAPI"
+msgstr "CALL_ERROR_WITH_UPDATE: Warnung vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 012/TEXT, maxlen=73
+msgid "CALL_MESSAGE_E: MESSAGE E in BAPI"
+msgstr "CALL_MESSAGE_E: MESSAGE E im BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 002/TEXT, maxlen=73
+msgid "NO_ERROR: Information from BAPI"
+msgstr "NO_ERROR: Information vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 003/TEXT, maxlen=73
+msgid "NO_ERROR: Success from BAPI"
+msgstr "NO_ERROR: Erfolg vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 001/TEXT, maxlen=73
+msgid "NO_ERROR: Warning from BAPI"
+msgstr "NO_ERROR: Warnung vom BAPI"
+
+#: MSAG/ZPRC_TEST_BAPIERR/STEXT, maxlen=60
+msgid "PRC Test: BAPI error scenarios"
+msgstr "PRC Test: BAPI-Fehlerszenarien"
+
+#: MESS/ZPRC_TEST_BAPIERR 020/TEXT, maxlen=73
+msgid "Scenario &1 for &2 processed successfully"
+msgstr "Szenario &1 für &2 erfolgreich verarbeitet"
+
+#: MESS/ZPRC_TEST_BAPIERR 016/TEXT, maxlen=73
+msgid "UPDATE_*: Information from BAPI"
+msgstr "UPDATE_*: Information vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 015/TEXT, maxlen=73
+msgid "UPDATE_*: Warning from BAPI"
+msgstr "UPDATE_*: Warnung vom BAPI"
+
+#: MESS/ZPRC_TEST_BAPIERR 018/TEXT, maxlen=73
+msgid "UPDATE_ABORT: MESSAGE A in update task"
+msgstr "UPDATE_ABORT: MESSAGE A in der Verbuchung"
+
+#: MESS/ZPRC_TEST_BAPIERR 019/TEXT, maxlen=73
+msgid "UPDATE_DUMP: MESSAGE X in update task"
+msgstr "UPDATE_DUMP: MESSAGE X in der Verbuchung"
+
+#: MESS/ZPRC_TEST_BAPIERR 017/TEXT, maxlen=73
+msgid "UPDATE_ERROR: MESSAGE E in update task"
+msgstr "UPDATE_ERROR: MESSAGE E in der Verbuchung"

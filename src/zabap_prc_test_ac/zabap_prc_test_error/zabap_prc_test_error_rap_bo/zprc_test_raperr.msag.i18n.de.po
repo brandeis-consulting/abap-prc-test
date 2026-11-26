@@ -1,0 +1,78 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: MESS/ZPRC_TEST_RAPERR 007/TEXT, maxlen=73
+msgid "CHECK_BEFORE_SAVE_ERROR: First error in check_before_save phase"
+msgstr "CHECK_BEFORE_SAVE_ERROR: Erster Fehler in check_before_save"
+
+#: MESS/ZPRC_TEST_RAPERR 010/TEXT, maxlen=73
+msgid "CHECK_BEFORE_SAVE_ERROR: Information in check_before_save phase"
+msgstr "CHECK_BEFORE_SAVE_ERROR: Information in check_before_save"
+
+#: MESS/ZPRC_TEST_RAPERR 008/TEXT, maxlen=73
+msgid "CHECK_BEFORE_SAVE_ERROR: Second error in check_before_save phase"
+msgstr "CHECK_BEFORE_SAVE_ERROR: Zweiter Fehler in check_before_save"
+
+#: MESS/ZPRC_TEST_RAPERR 009/TEXT, maxlen=73
+msgid "CHECK_BEFORE_SAVE_ERROR: Warning in check_before_save phase"
+msgstr "CHECK_BEFORE_SAVE_ERROR: Warnung in check_before_save"
+
+#: MESS/ZPRC_TEST_RAPERR 003/TEXT, maxlen=73
+msgid "MODIFY_ERROR: First error from action modifyError"
+msgstr "MODIFY_ERROR: Erster Fehler aus Aktion modifyError"
+
+#: MESS/ZPRC_TEST_RAPERR 006/TEXT, maxlen=73
+msgid "MODIFY_ERROR: Information from action modifyError"
+msgstr "MODIFY_ERROR: Information aus Aktion modifyError"
+
+#: MESS/ZPRC_TEST_RAPERR 004/TEXT, maxlen=73
+msgid "MODIFY_ERROR: Second error from action modifyError"
+msgstr "MODIFY_ERROR: Zweiter Fehler aus Aktion modifyError"
+
+#: MESS/ZPRC_TEST_RAPERR 005/TEXT, maxlen=73
+msgid "MODIFY_ERROR: Warning from action modifyError"
+msgstr "MODIFY_ERROR: Warnung aus Aktion modifyError"
+
+#: MESS/ZPRC_TEST_RAPERR 002/TEXT, maxlen=73
+msgid "NO_ERROR: Information from action noError"
+msgstr "NO_ERROR: Information aus Aktion noError"
+
+#: MESS/ZPRC_TEST_RAPERR 001/TEXT, maxlen=73
+msgid "NO_ERROR: Warning from action noError"
+msgstr "NO_ERROR: Warnung aus Aktion noError"
+
+#: MSAG/ZPRC_TEST_RAPERR/STEXT, maxlen=60
+msgid "PRC Test: RAP BO error scenarios"
+msgstr "PRC Test: RAP-BO-Fehlerszenarien"
+
+#: MESS/ZPRC_TEST_RAPERR 011/TEXT, maxlen=73
+msgid "SAVE_MODIFIED: First error from save_modified"
+msgstr "SAVE_MODIFIED: Erster Fehler aus save_modified"
+
+#: MESS/ZPRC_TEST_RAPERR 014/TEXT, maxlen=73
+msgid "SAVE_MODIFIED: Information from save_modified"
+msgstr "SAVE_MODIFIED: Information aus save_modified"
+
+#: MESS/ZPRC_TEST_RAPERR 012/TEXT, maxlen=73
+msgid "SAVE_MODIFIED: Second error from save_modified"
+msgstr "SAVE_MODIFIED: Zweiter Fehler aus save_modified"
+
+#: MESS/ZPRC_TEST_RAPERR 013/TEXT, maxlen=73
+msgid "SAVE_MODIFIED: Warning from save_modified"
+msgstr "SAVE_MODIFIED: Warnung aus save_modified"
+
+#: MESS/ZPRC_TEST_RAPERR 016/TEXT, maxlen=73
+msgid "Scenario &1 for instance &2 failed"
+msgstr "Szenario &1 für Instanz &2 fehlgeschlagen"
+
+#: MESS/ZPRC_TEST_RAPERR 015/TEXT, maxlen=73
+msgid "Scenario &1 for instance &2 processed successfully"
+msgstr "Szenario &1 für Instanz &2 erfolgreich verarbeitet"
+
+#: MESS/ZPRC_TEST_RAPERR 017/TEXT, maxlen=73
+msgid "Unknown scenario '&1' in payload"
+msgstr "Unbekanntes Szenario '&1' im Payload"

@@ -153,13 +153,15 @@ CLASS ltc_run_app_save IMPLEMENTATION.
   METHOD scheduling_error_reported.
     double->fail = abap_true.
     DATA(run_uuid) = initiate( ).
-    COMMIT ENTITIES RESPONSE OF zr_prc_runtp FAILED DATA(failed) ##NEEDED REPORTED DATA(reported).
+    COMMIT ENTITIES RESPONSE OF zr_prc_runtp FAILED DATA(failed) REPORTED DATA(reported).
 
-    " Job template &1 could not be scheduled: &2&3&4
+    cl_abap_unit_assert=>assert_not_initial( act = failed-run msg = 'Save failed for the run' ).
+
+    " Job template &1 could not be scheduled: &2&3&4 - reported for the run
     DATA(found) = abap_false.
-    LOOP AT reported-%other INTO DATA(message).
-      IF message IS INSTANCE OF if_t100_message.
-        DATA(key) = CAST if_t100_message( message )->t100key.
+    LOOP AT reported-run INTO DATA(entry) WHERE %msg IS BOUND.
+      IF entry-%msg IS INSTANCE OF if_t100_message.
+        DATA(key) = CAST if_t100_message( entry-%msg )->t100key.
         IF key-msgid = 'ZPRC_RUN' AND key-msgno = '009'.
           found = abap_true.
         ENDIF.
@@ -167,9 +169,9 @@ CLASS ltc_run_app_save IMPLEMENTATION.
     ENDLOOP.
     cl_abap_unit_assert=>assert_true( act = found msg = 'Caller is told why no job runs (ZPRC_RUN/009)' ).
 
-    " The run is saved anyway and stays planned
-    SELECT SINGLE execution_status FROM zprc_run WHERE uuid = @run_uuid INTO @DATA(status).
-    cl_abap_unit_assert=>assert_equals( act = status exp = zif_prc_run=>co_execution_status-planned ).
+    " No run without its job
+    SELECT SINGLE @abap_true FROM zprc_run WHERE uuid = @run_uuid INTO @DATA(exists).
+    cl_abap_unit_assert=>assert_false( act = exists msg = 'Run not saved' ).
   ENDMETHOD.
 
 
