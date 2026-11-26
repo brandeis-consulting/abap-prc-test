@@ -151,6 +151,90 @@ CLASS ltc_run_job IMPLEMENTATION.
 ENDCLASS.
 
 
+"! The run job checks ZPRC_RUN 01 for its application, like initiateRun of the run app:
+"! a job template started directly in Application Jobs is no way around it (R12).
+CLASS ltc_run_authorization DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    CONSTANTS co_id TYPE string VALUE `RUNAUTH1`.
+
+    METHODS setup.
+    METHODS teardown.
+    METHODS display_only_aborts FOR TESTING.
+
+    "! Gives the user ZPRC_RUN for the application of the test job with the given activity only
+    METHODS allow_activity IMPORTING i_activity TYPE csequence.
+    METHODS count_runs RETURNING VALUE(r_count) TYPE i.
+ENDCLASS.
+
+
+CLASS ltc_run_authorization IMPLEMENTATION.
+
+  METHOD setup.
+    zcl_prc_test_proc_fixture=>delete_own_data( ).
+  ENDMETHOD.
+
+
+  METHOD teardown.
+    cl_aunit_authority_check=>get_controller( )->reset( ).
+    ROLLBACK ENTITIES.
+    zcl_prc_test_proc_fixture=>delete_own_data( ).
+  ENDMETHOD.
+
+
+  METHOD allow_activity.
+    DATA(authorization) = VALUE cl_aunit_auth_check_types_def=>authorization(
+        ( fieldname   = 'ZPRCRUNAPP'
+          fieldvalues = VALUE #( ( lower_value = zcl_prc_test_proc_fixture=>co_application_name ) ) )
+        ( fieldname   = 'ACTVT'
+          fieldvalues = VALUE #( ( lower_value = i_activity ) ) ) ).
+
+    DATA(auth_objset) = cl_aunit_authority_check=>create_auth_object_set(
+        VALUE #( ( role_authorizations = VALUE #( ( object         = zcl_prc_auth_run=>co_auth_object
+                                                    authorizations = VALUE #( ( authorization ) ) ) )
+                   users               = VALUE #( ( sy-uname ) ) ) ) ).
+
+    TRY.
+        cl_aunit_authority_check=>get_controller( )->restrict_authorizations_to( auth_objset ).
+      CATCH cx_abap_auth_check_exception INTO DATA(error).
+        cl_abap_unit_assert=>fail( msg = |Restricting authorizations failed: { error->get_text( ) }| ).
+    ENDTRY.
+  ENDMETHOD.
+
+
+  METHOD count_runs.
+    SELECT COUNT(*) FROM zprc_run
+      WHERE app_name = @zcl_prc_test_proc_fixture=>co_application_name
+      INTO @r_count.
+  ENDMETHOD.
+
+
+  METHOD display_only_aborts.
+    " Display (03) is not enough to start a run: create (01) is needed
+    DATA(runs_before) = count_runs( ).
+    allow_activity( '03' ).
+
+    TRY.
+        NEW lcl_test_job( )->if_apj_rt_exec_object~execute(
+            VALUE #( ( selname = lcl_test_job=>co_ids kind = 'S' sign = 'I' option = 'EQ' low = co_id ) ) ).
+        cl_abap_unit_assert=>fail( msg = 'Run job started without authorization ZPRC_RUN 01' ).
+      CATCH cx_apj_rt_content INTO DATA(abort).
+        cl_abap_unit_assert=>assert_equals( act = abort->if_t100_message~t100key-msgid exp = 'ZPRC_RUN' ).
+        cl_abap_unit_assert=>assert_equals( act = abort->if_t100_message~t100key-msgno exp = '014'
+                                            msg = 'No authorization to start runs of the application' ).
+    ENDTRY.
+
+    cl_abap_unit_assert=>assert_equals( act = count_runs( ) exp = runs_before msg = 'No run created' ).
+    SELECT COUNT(*) FROM zprc_proc_object
+      WHERE process_name = @zcl_prc_test_proc_fixture=>co_process_name
+      INTO @DATA(objects).
+    cl_abap_unit_assert=>assert_equals( act = objects exp = 0 msg = 'No object created' ).
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 "! initiateRun of the run BO (Nr. 40.9). Template and parameters are checked before the run
 "! is created: the save phase cannot change the run anymore, a run whose job cannot be
 "! scheduled would stay "planned". Nothing is committed here, so no job is ever scheduled.
