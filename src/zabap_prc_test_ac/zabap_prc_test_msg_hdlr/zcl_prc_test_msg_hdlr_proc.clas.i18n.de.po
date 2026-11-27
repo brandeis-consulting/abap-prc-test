@@ -1,0 +1,10 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: CLAS/ZCL_PRC_TEST_MSG_HDLR_PROC/CLASS 00001, maxlen=60
+msgid "PRC Test: Process calling the message handler API"
+msgstr "PRC Test: Prozess, der die Message-Handler-API ruft"

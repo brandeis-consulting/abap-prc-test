@@ -1,0 +1,10 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: CLAS/ZCL_PRC_TEST_BAPIERR_WRAP/CLASS 00001, maxlen=60
+msgid "PRC Test: C1 wrapper for BAPI Z_PRC_TEST_BAPIERR"
+msgstr "PRC Test: C1-Wrapper für BAPI Z_PRC_TEST_BAPIERR"

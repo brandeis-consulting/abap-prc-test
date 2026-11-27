@@ -1,0 +1,10 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: TABT/ZPRC_TEST_BAPIER/1_DD02T A, maxlen=60
+msgid "PRC Test: Marker for posted BAPI updates"
+msgstr "PRC Test: Markierung gebuchter BAPI-Verbuchungen"

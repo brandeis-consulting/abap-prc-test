@@ -1,0 +1,10 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: CLAS/ZCL_PRC_DEMO_ERR_OUTPUT/CLASS 00001, maxlen=60
+msgid "PRC demo: prints result of a processed object"
+msgstr "PRC Demo: Gibt das Ergebnis eines verarb. Objekts aus"

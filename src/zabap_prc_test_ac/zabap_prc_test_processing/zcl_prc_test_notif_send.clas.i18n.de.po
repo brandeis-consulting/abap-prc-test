@@ -1,0 +1,10 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: CLAS/ZCL_PRC_TEST_NOTIF_SEND/CLASS 00001, maxlen=60
+msgid "PRC Test: Send step of notifications"
+msgstr "PRC Test: Sendeschritt der Benachrichtigungen"
