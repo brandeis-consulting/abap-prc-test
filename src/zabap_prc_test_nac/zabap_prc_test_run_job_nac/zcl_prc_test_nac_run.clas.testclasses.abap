@@ -155,7 +155,10 @@ CLASS ltc_run_app IMPLEMENTATION.
            MAPPED DATA(mapped)
            FAILED e_failed
            REPORTED e_reported.
-    r_run_uuid = VALUE #( mapped-run[ KEY cid %cid = 'INIT' ]-uuid OPTIONAL ).
+    " LOOP instead of a table expression: 2023 needs the full secondary key cid there
+    LOOP AT mapped-run INTO DATA(mapped_run) USING KEY cid WHERE %cid = 'INIT'.
+      r_run_uuid = mapped_run-uuid.
+    ENDLOOP.
   ENDMETHOD.
 
 

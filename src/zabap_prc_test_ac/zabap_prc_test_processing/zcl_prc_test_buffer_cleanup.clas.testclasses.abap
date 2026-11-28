@@ -17,6 +17,8 @@ ENDCLASS.
 "!
 "! Given: objects O1 and O2, each with its own run (R1, R2) and its own
 "! header message (group with variable 'A' resp. 'B').
+"! The events come from the extension ZABAP_PRC_EVENTS_SE_2025 (2025 and newer):
+"! without it the event tests are skipped.
 CLASS ltc_after_rollback DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION MEDIUM.
 
@@ -41,6 +43,7 @@ CLASS ltc_after_rollback DEFINITION FINAL
     "! Message group: changed event of a rolled-back LUW must not be raised
     METHODS message_event       FOR TESTING.
 
+    METHODS skip_without_events.
     METHODS resume_object  IMPORTING i_ref TYPE string.
     METHODS trigger_object IMPORTING i_ref TYPE string.
     METHODS trigger_run    IMPORTING i_ref TYPE string.
@@ -49,8 +52,9 @@ CLASS ltc_after_rollback DEFINITION FINAL
                            RETURNING VALUE(r_key) TYPE ty_group_key.
 
     "! References (O1, R1) or the given component of the raised events, sorted
+    "! (event name generic TYPE c: ABP_EVENT_NAME is not released on 2023)
     METHODS raised IMPORTING i_entity        TYPE abp_entity_name
-                             i_event         TYPE abp_event_name
+                             i_event         TYPE c
                              i_component     TYPE string DEFAULT `UUID`
                    RETURNING VALUE(r_values) TYPE string_table.
     "! Objects of all scheduled bgPF processes, sorted
@@ -61,15 +65,23 @@ ENDCLASS.
 CLASS ltc_after_rollback IMPLEMENTATION.
 
   METHOD class_setup.
-    go_environment = cl_rap_event_test_environment=>create(
-        VALUE #( ( entity_name = 'ZR_PRC_PROCESSEDOBJECTTP' event_name = 'ZZ_OBJECTPROCESSEDTRANSITION' )
-                 ( entity_name = 'ZR_PRC_RUNTP'             event_name = 'ZZ_RUNCHANGED' )
-                 ( entity_name = 'ZR_PRC_MESSAGETP'         event_name = 'ZZ_MESSAGECHANGED' ) ) ).
+    TRY.
+        go_environment = cl_rap_event_test_environment=>create(
+            VALUE #( ( entity_name = 'ZR_PRC_PROCESSEDOBJECTTP' event_name = 'ZZ_OBJECTPROCESSEDTRANSITION' )
+                     ( entity_name = 'ZR_PRC_RUNTP'             event_name = 'ZZ_RUNCHANGED' )
+                     ( entity_name = 'ZR_PRC_MESSAGETP'         event_name = 'ZZ_MESSAGECHANGED' ) ) ).
+      CATCH cx_root.
+        " extension ZABAP_PRC_EVENTS_SE_2025 not installed (CX_RAP_EVENT_DOUBLE_FAILURE,
+        " not released on 2023) - the event tests are skipped
+        CLEAR go_environment.
+    ENDTRY.
   ENDMETHOD.
 
 
   METHOD class_teardown.
-    go_environment->destroy( ).
+    IF go_environment IS BOUND.
+      go_environment->destroy( ).
+    ENDIF.
   ENDMETHOD.
 
 
@@ -88,7 +100,9 @@ CLASS ltc_after_rollback IMPLEMENTATION.
                              msgid = 'ZPRC_TEST_MSG_HDLR' msgno = '001' msgty = 'E' msgv1 = 'B' text = 'Message B' severity_code = 1 ) ) ) ).
 
     " Clear after the given data, so only events of this test are collected
-    go_environment->clear( ).
+    IF go_environment IS BOUND.
+      go_environment->clear( ).
+    ENDIF.
   ENDMETHOD.
 
 
@@ -96,6 +110,13 @@ CLASS ltc_after_rollback IMPLEMENTATION.
     ROLLBACK ENTITIES.
     zcl_prc_bgpf_sched_injector=>reset( ).
     zcl_prc_test_proc_fixture=>delete_own_data( ).
+  ENDMETHOD.
+
+
+  METHOD skip_without_events.
+    IF go_environment IS NOT BOUND.
+      cl_abap_unit_assert=>skip( msg = 'Events only with ZABAP_PRC_EVENTS_SE_2025 (2025 and newer)' ).
+    ENDIF.
   ENDMETHOD.
 
 
@@ -112,6 +133,7 @@ CLASS ltc_after_rollback IMPLEMENTATION.
 
 
   METHOD object_event.
+    skip_without_events( ).
     trigger_object( `O1` ).
     ROLLBACK ENTITIES.
     trigger_object( `O2` ).
@@ -125,6 +147,7 @@ CLASS ltc_after_rollback IMPLEMENTATION.
 
 
   METHOD run_event.
+    skip_without_events( ).
     trigger_run( `R1` ).
     ROLLBACK ENTITIES.
     trigger_run( `R2` ).
@@ -138,6 +161,7 @@ CLASS ltc_after_rollback IMPLEMENTATION.
 
 
   METHOD message_event.
+    skip_without_events( ).
     trigger_group( 'A' ).
     ROLLBACK ENTITIES.
     trigger_group( 'B' ).
@@ -203,7 +227,7 @@ CLASS ltc_after_rollback IMPLEMENTATION.
   METHOD raised.
     FIELD-SYMBOLS <lt_payload> TYPE ANY TABLE.
 
-    DATA(lo_double) = go_environment->get_event( entity_name = i_entity event_name = i_event ).
+    DATA(lo_double) = go_environment->get_event( entity_name = i_entity event_name = CONV #( i_event ) ).
     IF lo_double IS NOT BOUND.
       RETURN.
     ENDIF.

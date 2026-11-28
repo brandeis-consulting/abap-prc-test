@@ -1,5 +1,7 @@
 "! Raised events per test, as references of the given objects and runs
 "! in the order they were raised.
+"! The events come from the extension ZABAP_PRC_EVENTS_SE_2025 (2025 and newer):
+"! without it the tests are skipped.
 CLASS ltc_events DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION MEDIUM.
 
@@ -18,8 +20,9 @@ CLASS ltc_events DEFINITION FINAL
     METHODS teardown.
 
     METHODS raised_events RETURNING VALUE(r_events) TYPE ty_events.
+    " event name generic TYPE c: ABP_EVENT_NAME is not released on 2023
     METHODS raised IMPORTING i_entity      TYPE abp_entity_name
-                             i_event       TYPE abp_event_name
+                             i_event       TYPE c
                    RETURNING VALUE(r_refs) TYPE string_table.
     METHODS trigger_object_event IMPORTING i_ref TYPE string.
     METHODS trigger_run_event IMPORTING i_ref TYPE string.
@@ -35,18 +38,29 @@ ENDCLASS.
 CLASS ltc_events IMPLEMENTATION.
 
   METHOD class_setup.
-    go_environment = cl_rap_event_test_environment=>create(
-        VALUE #( ( entity_name = 'ZR_PRC_PROCESSEDOBJECTTP' event_name = 'ZZ_OBJECTPROCESSEDTRANSITION' )
-                 ( entity_name = 'ZR_PRC_RUNTP'             event_name = 'ZZ_RUNCHANGED' ) ) ).
+    TRY.
+        go_environment = cl_rap_event_test_environment=>create(
+            VALUE #( ( entity_name = 'ZR_PRC_PROCESSEDOBJECTTP' event_name = 'ZZ_OBJECTPROCESSEDTRANSITION' )
+                     ( entity_name = 'ZR_PRC_RUNTP'             event_name = 'ZZ_RUNCHANGED' ) ) ).
+      CATCH cx_root.
+        " extension ZABAP_PRC_EVENTS_SE_2025 not installed (CX_RAP_EVENT_DOUBLE_FAILURE,
+        " not released on 2023) - setup skips the tests
+        CLEAR go_environment.
+    ENDTRY.
   ENDMETHOD.
 
 
   METHOD class_teardown.
-    go_environment->destroy( ).
+    IF go_environment IS BOUND.
+      go_environment->destroy( ).
+    ENDIF.
   ENDMETHOD.
 
 
   METHOD setup.
+    IF go_environment IS NOT BOUND.
+      cl_abap_unit_assert=>skip( msg = 'Events only with ZABAP_PRC_EVENTS_SE_2025 (2025 and newer)' ).
+    ENDIF.
     zcl_prc_test_proc_fixture=>delete_own_data( ).
     " Clear after the cleanup, so only events of this test are collected
     go_environment->clear( ).
@@ -151,7 +165,7 @@ CLASS ltc_events IMPLEMENTATION.
   METHOD raised.
     FIELD-SYMBOLS <lt_payload> TYPE ANY TABLE.
 
-    DATA(lo_double) = go_environment->get_event( entity_name = i_entity event_name = i_event ).
+    DATA(lo_double) = go_environment->get_event( entity_name = i_entity event_name = CONV #( i_event ) ).
     IF lo_double IS NOT BOUND.
       RETURN.
     ENDIF.

@@ -133,6 +133,22 @@ CLASS ltc_run_notification IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD prepare_in_session.
+    " The mail goes to the creator of the run: without a mail address the prepare step
+    " fails by design (ZPRC_NOTIFICATION/004) - a precondition of the system, not of the code
+    DATA(user) = cl_abap_context_info=>get_user_technical_name( ).
+    SELECT SINGLE FROM I_User WITH PRIVILEGED ACCESS
+      FIELDS AddressPersonID, AddressID
+      WHERE UserID = @user
+      INTO @DATA(user_address).
+    SELECT SINGLE FROM I_AddrCurDefaultEmailAddress WITH PRIVILEGED ACCESS
+      FIELDS EmailAddress
+      WHERE AddressPersonID = @user_address-AddressPersonID
+        AND AddressID       = @user_address-AddressID
+      INTO @DATA(mail_address).
+    IF mail_address IS INITIAL.
+      cl_abap_unit_assert=>skip( msg = |User { user } has no mail address - run notification cannot be prepared| ).
+    ENDIF.
+
     " A finished run with one object
     TRY.
         NEW lcl_plain_job( )->if_apj_rt_exec_object~execute(

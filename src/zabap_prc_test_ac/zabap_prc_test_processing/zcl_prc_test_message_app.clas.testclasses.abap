@@ -181,17 +181,28 @@ ENDCLASS.
 CLASS ltc_message_event IMPLEMENTATION.
 
   METHOD class_setup.
-    environment = cl_rap_event_test_environment=>create(
-        VALUE #( ( entity_name = 'ZR_PRC_MESSAGETP' event_name = 'ZZ_MESSAGECHANGED' ) ) ).
+    TRY.
+        environment = cl_rap_event_test_environment=>create(
+            VALUE #( ( entity_name = 'ZR_PRC_MESSAGETP' event_name = 'ZZ_MESSAGECHANGED' ) ) ).
+      CATCH cx_root.
+        " extension ZABAP_PRC_EVENTS_SE_2025 not installed (CX_RAP_EVENT_DOUBLE_FAILURE,
+        " not released on 2023) - setup skips the test
+        CLEAR environment.
+    ENDTRY.
   ENDMETHOD.
 
 
   METHOD class_teardown.
-    environment->destroy( ).
+    IF environment IS BOUND.
+      environment->destroy( ).
+    ENDIF.
   ENDMETHOD.
 
 
   METHOD setup.
+    IF environment IS NOT BOUND.
+      cl_abap_unit_assert=>skip( msg = 'Events only with ZABAP_PRC_EVENTS_SE_2025 (2025 and newer)' ).
+    ENDIF.
     zcl_prc_test_proc_fixture=>delete_own_data( ).
     DATA(fixture) = NEW zcl_prc_test_proc_fixture( ).
     fixture->insert_given( VALUE #(

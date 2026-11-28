@@ -318,6 +318,18 @@ CLASS ltc_initiate_run IMPLEMENTATION.
 
 
   METHOD unknown_parameter_rejected.
+    " The parameter check needs CL_APJ_RT_API=>GET_TEMPLATE_PARAM_VALUES (not in S/4HANA 2023)
+    DATA supported TYPE abap_bool.
+    TRY.
+        zcl_prc_job_scheduler=>get( )->get_template_parameters( EXPORTING i_template_name = CONV #( co_core_template )
+                                                                IMPORTING e_supported     = supported ).
+      CATCH cx_apj_rt.
+        CLEAR supported.
+    ENDTRY.
+    IF supported = abap_false.
+      cl_abap_unit_assert=>skip( msg = 'Parameter check of job templates not available (S/4HANA 2023)' ).
+    ENDIF.
+
     initiate( i_template   = co_core_template
               i_parameters = VALUE #( ( name    = 'S_XXX'
                                         t_value = VALUE #( ( sign = 'I' option = 'EQ' low = 'X' ) ) ) ) ).
@@ -330,7 +342,11 @@ CLASS ltc_initiate_run IMPLEMENTATION.
     initiate( co_core_template ).
     cl_abap_unit_assert=>assert_initial( act = failed msg = 'initiateRun accepted' ).
 
-    DATA(run_uuid) = VALUE sysuuid_x16( mapped-run[ KEY cid %cid = 'INIT' ]-uuid OPTIONAL ).
+    " LOOP instead of a table expression: 2023 needs the full secondary key cid there
+    DATA run_uuid TYPE sysuuid_x16.
+    LOOP AT mapped-run INTO DATA(mapped_run) USING KEY cid WHERE %cid = 'INIT'.
+      run_uuid = mapped_run-uuid.
+    ENDLOOP.
     cl_abap_unit_assert=>assert_not_initial( act = run_uuid msg = 'New run mapped to the caller''s %cid' ).
 
     " The caller can address the new run (still in the transactional buffer)
@@ -350,6 +366,19 @@ CLASS ltc_initiate_run IMPLEMENTATION.
     " ZCL_PRC_RUN_INITIATOR=>SCHEDULE_RUN (used by apps such as the demo contract app):
     " a rejected run comes back as messages instead of a short dump
     DATA messages TYPE zcl_prc_run_initiator=>tt_messages.
+
+    " The rejection comes from the parameter check: it needs
+    " CL_APJ_RT_API=>GET_TEMPLATE_PARAM_VALUES (not in S/4HANA 2023)
+    DATA supported TYPE abap_bool.
+    TRY.
+        zcl_prc_job_scheduler=>get( )->get_template_parameters( EXPORTING i_template_name = CONV #( co_core_template )
+                                                                IMPORTING e_supported     = supported ).
+      CATCH cx_apj_rt.
+        CLEAR supported.
+    ENDTRY.
+    IF supported = abap_false.
+      cl_abap_unit_assert=>skip( msg = 'Parameter check of job templates not available (S/4HANA 2023)' ).
+    ENDIF.
 
     DATA(run_uuid) = zcl_prc_run_initiator=>get_instance( )->schedule_run(
       EXPORTING i_selection_json    = ``
