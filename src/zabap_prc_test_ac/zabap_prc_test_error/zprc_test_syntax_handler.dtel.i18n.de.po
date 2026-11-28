@@ -1,0 +1,23 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: DTEL/ZPRC_TEST_SYNTAX_HANDLER/DDTEXT, maxlen=60
+msgid "ABAP-PRC Test: syntax error in handler (manual test T3)"
+msgstr "ABAP-PRC Test: Syntaxfehler im Handler (manueller Test T3)"
+
+#: DTEL/ZPRC_TEST_SYNTAX_HANDLER/SCRTEXT_S, maxlen=10
+msgid "Handler"
+msgstr "Handler"
+
+#: DTEL/ZPRC_TEST_SYNTAX_HANDLER/REPTEXT, maxlen=55
+#: DTEL/ZPRC_TEST_SYNTAX_HANDLER/SCRTEXT_M, maxlen=20
+msgid "Syntax Handler"
+msgstr "Syntax-Handler"
+
+#: DTEL/ZPRC_TEST_SYNTAX_HANDLER/SCRTEXT_L, maxlen=40
+msgid "Test Syntax Error Handler"
+msgstr "Test Syntaxfehler-Handler"

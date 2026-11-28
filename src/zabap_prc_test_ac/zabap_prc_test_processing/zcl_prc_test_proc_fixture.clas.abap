@@ -150,6 +150,9 @@ CLASS zcl_prc_test_proc_fixture DEFINITION
              count  TYPE i,
            END OF ty_counter.
 
+    "! The test run lock is held by this internal session (see DELETE_OWN_DATA)
+    CLASS-DATA gv_test_run_locked TYPE abap_bool.
+
     DATA mv_process_name TYPE zprc_process_name.
     DATA mv_factory      TYPE zprc_process_impl_class.
     DATA mt_keys    TYPE SORTED TABLE OF ty_key WITH UNIQUE KEY ref
@@ -188,17 +191,16 @@ CLASS zcl_prc_test_proc_fixture IMPLEMENTATION.
     " processes, a second run would delete the data of the first one. The lock is kept
     " across COMMIT WORK until the end of the session (scope 1 = dialog owner) on a
     " UUID that is never a processed object.
-    STATICS sv_test_run_locked TYPE abap_bool.
     CONSTANTS lc_test_run_lock TYPE sysuuid_x16 VALUE 'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF'.
 
-    IF sv_test_run_locked = abap_false.
+    IF gv_test_run_locked = abap_false.
       DATA(lv_test_run_lock) = lc_test_run_lock.
       TRY.
           cl_abap_lock_object_factory=>get_instance( iv_name = CONV #( zcl_prc_object_lock=>co_lock_object )
             )->enqueue( it_parameter = VALUE #( ( name = 'UUID' value = REF #( lv_test_run_lock ) ) )
                         _scope       = '1'
                         _wait        = abap_true ).
-          sv_test_run_locked = abap_true.
+          gv_test_run_locked = abap_true.
         CATCH cx_abap_foreign_lock INTO DATA(lx_foreign).
           cl_abap_unit_assert=>abort( msg  = |Another PRC test run is active ({ lx_foreign->get_text( ) }) - run the tests again when it has finished|
                                       quit = if_abap_unit_constant=>quit-test ).

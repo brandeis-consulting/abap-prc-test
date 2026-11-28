@@ -462,7 +462,8 @@ CLASS ltc_dcl_run IMPLEMENTATION.
   METHOD only_authorized_application.
     _enable_access_control( i_application_name = 'ZPRC_AUTH_APP_A' i_activity = '03' ).
 
-    SELECT ApplicationName FROM zi_prc_run INTO TABLE @DATA(lt_result).
+    " All rows of the CDS test double: the access control is what restricts them
+    SELECT ApplicationName FROM zi_prc_run INTO TABLE @DATA(lt_result). "#EC CI_NOWHERE
 
     cl_abap_unit_assert=>assert_equals( act = lines( lt_result )
                                         exp = 1
@@ -476,7 +477,8 @@ CLASS ltc_dcl_run IMPLEMENTATION.
     " Delete (06) does not grant display (03)
     _enable_access_control( i_application_name = 'ZPRC_AUTH_APP_A' i_activity = '06' ).
 
-    SELECT ApplicationName FROM zi_prc_run INTO TABLE @DATA(lt_result).
+    " All rows of the CDS test double: the access control is what restricts them
+    SELECT ApplicationName FROM zi_prc_run INTO TABLE @DATA(lt_result). "#EC CI_NOWHERE
 
     cl_abap_unit_assert=>assert_initial( act = lt_result
                                          msg = 'No run expected without ZPRC_RUN 03' ).

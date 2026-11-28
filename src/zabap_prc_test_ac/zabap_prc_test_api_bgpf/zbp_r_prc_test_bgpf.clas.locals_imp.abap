@@ -31,7 +31,7 @@ CLASS lsc_zr_prc_test_bgpf IMPLEMENTATION.
     CHECK mapped-testbgpf IS NOT INITIAL.
 
     " 1) Assign the final ID (MAX + 1 is enough for the test)
-    SELECT MAX( id ) FROM zprc_test_bgpf INTO @DATA(max_id).
+    SELECT MAX( id ) FROM zprc_test_bgpf INTO @DATA(max_id).   "#EC CI_NOWHERE
     DATA(next_id) = CONV int8( max_id ).
 
     LOOP AT mapped-testbgpf ASSIGNING FIELD-SYMBOL(<mapped>).
@@ -47,7 +47,7 @@ CLASS lsc_zr_prc_test_bgpf IMPLEMENTATION.
                      ( processName      = zcl_prc_test_bgpf_proc=>co_process_name
                        factoryClassName = zcl_prc_test_bgpf_proc=>co_class_name
                        processedObject  = new-ID ) ) ).
-      CATCH cx_bgmc.
+      CATCH cx_bgmc ##NO_HANDLER.
         " The test waits for the processed object to be finished - without bgPF it fails there
     ENDTRY.
   ENDMETHOD.

@@ -4,10 +4,16 @@
   <asx:values>
    <DD04V>
     <ROLLNAME>ZPRC_TEST_SYNTAX_HANDLER</ROLLNAME>
+    <DDLANGUAGE>E</DDLANGUAGE>
     <HEADLEN>55</HEADLEN>
     <SCRLEN1>10</SCRLEN1>
     <SCRLEN2>20</SCRLEN2>
     <SCRLEN3>40</SCRLEN3>
+    <DDTEXT>ABAP-PRC Test: syntax error in handler (manual test T3)</DDTEXT>
+    <REPTEXT>Syntax Handler</REPTEXT>
+    <SCRTEXT_S>Handler</SCRTEXT_S>
+    <SCRTEXT_M>Syntax Handler</SCRTEXT_M>
+    <SCRTEXT_L>Test Syntax Error Handler</SCRTEXT_L>
     <DTELMASTER>E</DTELMASTER>
     <DATATYPE>CHAR</DATATYPE>
     <LENG>000010</LENG>
