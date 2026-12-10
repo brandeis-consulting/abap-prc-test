@@ -31,7 +31,7 @@ Packages: `ZABAP_PRC_TEST_AC` (ABAP Cloud) and `ZABAP_PRC_TEST_NAC` (Standard AB
 | Simulation | `ZCL_PRC_TEST_SIMULATION` |
 | Run job, `initiateRun`, run authorization | `ZCL_PRC_TEST_RUN_JOB` |
 | Run job in Standard ABAP with the real job framework | `ZCL_PRC_TEST_NAC_RUN` (`ZCL_PRC_TEST_NAC_RUN_JOB`, template `ZAJT_PRC_TEST_NAC_RUN_JOB`) |
-| Scheduling from the Run app and the API, scheduling errors | `ZCL_PRC_TEST_JOB_SCHEDULING` |
+| Scheduling via `initiateRun` (from a host app) and the API, scheduling errors | `ZCL_PRC_TEST_JOB_SCHEDULING` |
 | Jobs: retry, clean-up, error mail | `ZCL_PRC_TEST_JOBS_AND_BASE`, `ZCL_PRC_TEST_CLEANUP`, `ZCL_PRC_TEST_ERROR_MAIL_JOB` |
 | Notifications (format, links; nothing is ever sent) | `ZCL_PRC_TEST_NOTIFICATION`, `ZCL_PRC_TEST_NOTIF_SEND` |
 | Apps: message app, app exits | `ZCL_PRC_TEST_MESSAGE_APP`, `ZCL_PRC_TEST_APP_EXITS` |
