@@ -408,6 +408,121 @@ CLASS ltc_run IMPLEMENTATION.
 ENDCLASS.
 
 
+"! Run BO, delete of a run with processed objects: the objects go with the run, so
+"! ZPRC_PROC 06 is needed for each of their processes besides ZPRC_RUN 06.
+"! The objects come from an SQL test double; nothing is committed.
+CLASS ltc_run_with_objects DEFINITION FINAL FOR TESTING
+  DURATION SHORT RISK LEVEL HARMLESS.
+
+  PRIVATE SECTION.
+    CONSTANTS c_application TYPE zprc_run_app_name VALUE 'ZPRC_AUTH_APP_A'.
+    CONSTANTS c_process_a   TYPE zprc_process_name VALUE 'ZPRC_AUTH_TEST_A'.
+    CONSTANTS c_process_b   TYPE zprc_process_name VALUE 'ZPRC_AUTH_TEST_B'.
+
+    CLASS-DATA environment TYPE REF TO if_osql_test_environment.
+
+    CLASS-METHODS class_setup.
+    CLASS-METHODS class_teardown.
+    METHODS setup.
+    METHODS teardown.
+
+    METHODS delete_without_process_06 FOR TESTING.
+    METHODS delete_with_process_06    FOR TESTING.
+
+    "! Creates a run in privileged mode (transactional buffer only) with one
+    "! processed object of each test process in the SQL test double
+    METHODS _create_run_with_objects RETURNING VALUE(r_uuid) TYPE sysuuid_x16.
+
+    "! Only ZPRC_RUN 06 for the application and ZPRC_PROC 06 for the given processes remain
+    METHODS _restrict IMPORTING i_processes TYPE string_table.
+ENDCLASS.
+
+
+CLASS ltc_run_with_objects IMPLEMENTATION.
+  METHOD class_setup.
+    environment = cl_osql_test_environment=>create( i_dependency_list = VALUE #( ( 'ZPRC_PROC_OBJECT' ) ) ).
+  ENDMETHOD.
+
+  METHOD class_teardown.
+    environment->destroy( ).
+  ENDMETHOD.
+
+  METHOD setup.
+    environment->clear_doubles( ).
+  ENDMETHOD.
+
+  METHOD teardown.
+    ROLLBACK ENTITIES.
+    lcl_auth=>reset( ).
+  ENDMETHOD.
+
+  METHOD _create_run_with_objects.
+    MODIFY ENTITIES OF zr_prc_runtp PRIVILEGED
+           ENTITY Run
+           CREATE FIELDS ( ApplicationName JobName )
+           WITH VALUE #( ( %cid = 'CID' ApplicationName = c_application JobName = 'AUTH_TEST' ) )
+           MAPPED DATA(mapped)
+           FAILED DATA(failed).
+    cl_abap_unit_assert=>assert_initial( act = failed
+                                         msg = 'Privileged create failed' ).
+    r_uuid = mapped-run[ 1 ]-uuid.
+
+    DATA objects TYPE STANDARD TABLE OF zprc_proc_object WITH EMPTY KEY.
+    objects = VALUE #( ( uuid = '000000000000000000000000000000A1' run_uuid = r_uuid process_name = c_process_a )
+                       ( uuid = '000000000000000000000000000000B1' run_uuid = r_uuid process_name = c_process_b ) ).
+    environment->insert_test_data( objects ).
+  ENDMETHOD.
+
+  METHOD _restrict.
+    DATA(run_authorization) = VALUE cl_aunit_auth_check_types_def=>authorization(
+        ( fieldname = 'ZPRCRUNAPP' fieldvalues = VALUE #( ( lower_value = c_application ) ) )
+        ( fieldname = 'ACTVT'      fieldvalues = VALUE #( ( lower_value = '06' ) ) ) ).
+    DATA(process_authorization) = VALUE cl_aunit_auth_check_types_def=>authorization(
+        ( fieldname = 'ZPRCNAME' fieldvalues = VALUE #( FOR p IN i_processes ( lower_value = p ) ) )
+        ( fieldname = 'ACTVT'    fieldvalues = VALUE #( ( lower_value = '06' ) ) ) ).
+
+    DATA(role) = VALUE cl_aunit_auth_check_types_def=>role_auth_objects(
+        ( object = 'ZPRC_RUN'  authorizations = VALUE #( ( run_authorization ) ) )
+        ( object = 'ZPRC_PROC' authorizations = VALUE #( ( process_authorization ) ) ) ).
+
+    DATA(auth_objset) = cl_aunit_authority_check=>create_auth_object_set(
+        VALUE #( ( role_authorizations = role
+                   users               = VALUE #( ( sy-uname ) ) ) ) ).
+    TRY.
+        cl_aunit_authority_check=>get_controller( )->restrict_authorizations_to( auth_objset ).
+      CATCH cx_abap_auth_check_exception INTO DATA(error).
+        cl_abap_unit_assert=>fail( msg = |Restricting authorizations failed: { error->get_text( ) }| ).
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD delete_without_process_06.
+    DATA(uuid) = _create_run_with_objects( ).
+    _restrict( VALUE #( ( CONV #( c_process_a ) ) ) ).
+
+    MODIFY ENTITIES OF zr_prc_runtp
+           ENTITY Run
+           DELETE FROM VALUE #( ( uuid = uuid ) )
+           FAILED DATA(failed).
+
+    cl_abap_unit_assert=>assert_not_initial( act = failed-run
+                                             msg = 'Delete must fail without ZPRC_PROC 06 for every process of the run' ).
+  ENDMETHOD.
+
+  METHOD delete_with_process_06.
+    DATA(uuid) = _create_run_with_objects( ).
+    _restrict( VALUE #( ( CONV #( c_process_a ) ) ( CONV #( c_process_b ) ) ) ).
+
+    MODIFY ENTITIES OF zr_prc_runtp
+           ENTITY Run
+           DELETE FROM VALUE #( ( uuid = uuid ) )
+           FAILED DATA(failed).
+
+    cl_abap_unit_assert=>assert_initial( act = failed
+                                         msg = 'Delete must succeed with ZPRC_RUN 06 and ZPRC_PROC 06 for its processes' ).
+  ENDMETHOD.
+ENDCLASS.
+
+
 "! DCL of the runs: only runs of authorized applications are visible
 CLASS ltc_dcl_run DEFINITION FINAL FOR TESTING
   DURATION SHORT RISK LEVEL HARMLESS.
