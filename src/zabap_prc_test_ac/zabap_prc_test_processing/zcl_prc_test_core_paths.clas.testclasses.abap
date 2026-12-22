@@ -490,28 +490,42 @@ CLASS ltc_error_branches IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD create_without_name.
-    " The class does not return its process name: not rejected
+    " C1: the class does not return its process name - not rejected, but a warning.
+    " C2: the class returns it - no warning, although it has no constant CO_PROCESS_NAME
     MODIFY ENTITIES OF zr_prc_processedobjecttp PRIVILEGED
            ENTITY ProcessedObject
            EXECUTE createProcessedObject
            FROM VALUE #( ( %cid   = 'C1'
                            %param = VALUE #( processName      = zcl_prc_test_proc_fixture=>co_process_name
                                              factoryClassName = zcl_prc_test_noname_proc=>co_class_name
-                                             processedObject  = 'NONAME' ) ) )
+                                             processedObject  = 'NONAME' ) )
+                         ( %cid   = 'C2'
+                           %param = VALUE #( processName      = zcl_prc_test_proc_process=>co_name
+                                             factoryClassName = zcl_prc_test_proc_process=>co_class_name
+                                             processedObject  = 'WITHNAME' ) ) )
            MAPPED DATA(mapped)
            FAILED DATA(failed).
     cl_abap_unit_assert=>assert_initial( act = failed-processedobject msg = 'Not rejected' ).
-    DATA(uuid) = mapped-processedobject[ 1 ]-UUID.
+    DATA(uuid)      = mapped-processedobject[ %cid = 'C1' ]-UUID.
+    DATA(uuid_name) = mapped-processedobject[ %cid = 'C2' ]-UUID.
     COMMIT ENTITIES.
     cl_abap_unit_assert=>assert_subrc( msg = 'Saved' ).
 
     SELECT SINGLE msgno, msgty, is_header FROM zprc_proc_msg
       WHERE processed_object_uuid = @uuid
       INTO @DATA(warning).
+    SELECT COUNT(*) FROM zprc_proc_object
+      WHERE uuid = @uuid_name
+      INTO @DATA(objects_with_name).
+    SELECT COUNT(*) FROM zprc_proc_msg
+      WHERE processed_object_uuid = @uuid_name AND msgno = '033'
+      INTO @DATA(warnings_with_name).
     zcl_prc_test_proc_fixture=>delete_own_data( ).
     cl_abap_unit_assert=>assert_equals( act = warning-msgno exp = '033' ).
     cl_abap_unit_assert=>assert_equals( act = warning-msgty exp = 'W' ).
     cl_abap_unit_assert=>assert_initial( act = warning-is_header msg = 'No header' ).
+    cl_abap_unit_assert=>assert_equals( act = objects_with_name exp = 1 msg = 'Object with a name saved' ).
+    cl_abap_unit_assert=>assert_equals( act = warnings_with_name exp = 0 msg = 'No warning with a name' ).
   ENDMETHOD.
 
   METHOD create_with_other_class.

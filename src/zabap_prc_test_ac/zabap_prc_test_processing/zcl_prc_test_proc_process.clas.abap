@@ -11,8 +11,9 @@ CLASS zcl_prc_test_proc_process DEFINITION
   PUBLIC SECTION.
     INTERFACES zif_prc_process.
 
-    CONSTANTS co_process_name TYPE zprc_process_name       VALUE 'TEST_PROC'.
-    CONSTANTS co_class_name   TYPE zprc_process_impl_class VALUE 'ZCL_PRC_TEST_PROC_PROCESS'.
+    " On purpose not CO_PROCESS_NAME: ABAP-PRC reads the name from GET_PROCESS_NAME, never from a constant
+    CONSTANTS co_name       TYPE zprc_process_name       VALUE 'TEST_PROC'.
+    CONSTANTS co_class_name TYPE zprc_process_impl_class VALUE 'ZCL_PRC_TEST_PROC_PROCESS'.
 
   PROTECTED SECTION.
   PRIVATE SECTION.
@@ -23,7 +24,7 @@ ENDCLASS.
 CLASS zcl_prc_test_proc_process IMPLEMENTATION.
 
   METHOD zif_prc_process~get_process_name.
-    r_process_name = co_process_name.
+    r_process_name = co_name.
   ENDMETHOD.
 
   METHOD zif_prc_process~get_transitions.

@@ -62,9 +62,10 @@ CLASS ltc_loader IMPLEMENTATION.
 
 
   METHOD process_name_matches.
+    " The name comes from GET_PROCESS_NAME: the constant of this class has another name on purpose
     cl_abap_unit_assert=>assert_initial( zcl_prc_process_loader=>check_process_name(
                                              i_class_name   = zcl_prc_test_proc_process=>co_class_name
-                                             i_process_name = zcl_prc_test_proc_process=>co_process_name ) ).
+                                             i_process_name = zcl_prc_test_proc_process=>co_name ) ).
   ENDMETHOD.
 
 
@@ -77,7 +78,7 @@ CLASS ltc_loader IMPLEMENTATION.
                                                            msgid = 'ZPRC_PROCESS_MESSAGE'
                                                            msgno = '032'
                                                            msgv1 = zcl_prc_test_proc_process=>co_class_name
-                                                           msgv2 = zcl_prc_test_proc_process=>co_process_name
+                                                           msgv2 = zcl_prc_test_proc_process=>co_name
                                                            msgv3 = zcl_prc_test_sim_proc=>co_process_name ) ).
   ENDMETHOD.
 
