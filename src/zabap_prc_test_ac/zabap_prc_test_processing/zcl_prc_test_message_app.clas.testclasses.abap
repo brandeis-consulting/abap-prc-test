@@ -157,6 +157,224 @@ CLASS ltc_message_group IMPLEMENTATION.
 ENDCLASS.
 
 
+"! Every current error of an object is in a group of its own, the failure message as well.
+"! Current = message of the latest step.
+CLASS ltc_all_errors DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION MEDIUM.
+
+  PRIVATE SECTION.
+    TYPES tt_group_keys TYPE TABLE FOR ACTION IMPORT zr_prc_messagetp~resumeProcessing.
+
+    CONSTANTS co_error_a  TYPE symsgv VALUE 'ERROR_A'.
+    CONSTANTS co_error_b  TYPE symsgv VALUE 'ERROR_B'.
+    CONSTANTS co_a_and_b  TYPE string
+      VALUE `{"START":{"BAPI_MESSAGES":[{"TYPE":"E","V1":"ERROR_A"},{"TYPE":"E","V1":"ERROR_B"}]}}`.
+    CONSTANTS co_only_b   TYPE string VALUE `{"START":{"BAPI_MESSAGES":[{"TYPE":"E","V1":"ERROR_B"}]}}`.
+    CONSTANTS co_b_twice  TYPE string
+      VALUE `{"START":{"BAPI_MESSAGES":[{"TYPE":"E","V1":"ERROR_B"},{"TYPE":"E","V1":"ERROR_B"}]}}`.
+    CONSTANTS co_abstract TYPE string
+      VALUE `{"START":{"BAPI_MESSAGES":[{"TYPE":"E","V1":"ERROR_A"}],"FAILURE_HEADER":"X"}}`.
+    CONSTANTS co_warning  TYPE string
+      VALUE `{"START":{"BAPI_MESSAGES":[{"TYPE":"W","V1":"ERROR_A"},{"TYPE":"E","V1":"ERROR_B"}]}}`.
+
+    DATA fixture TYPE REF TO zcl_prc_test_proc_fixture.
+
+    METHODS setup.
+    METHODS teardown.
+
+    METHODS process IMPORTING i_payload_1 TYPE string
+                              i_payload_2 TYPE string OPTIONAL.
+    METHODS process_again IMPORTING i_payload TYPE string.
+    "! Objects of the group of an error ZPRC_TEST_PROC/001 with the variable
+    METHODS object_count IMPORTING i_variable     TYPE symsgv
+                         RETURNING VALUE(r_count) TYPE i.
+    METHODS error_groups RETURNING VALUE(r_count) TYPE i.
+
+    METHODS object_in_two_groups      FOR TESTING.
+    METHODS shared_error_one_group    FOR TESTING.
+    METHODS failure_message_and_cause FOR TESTING.
+    METHODS same_error_counts_once    FOR TESTING.
+    METHODS warning_is_no_group       FOR TESTING.
+    METHODS objects_of_each_group     FOR TESTING.
+    METHODS only_errors_of_last_step  FOR TESTING.
+    METHODS no_error_after_success    FOR TESTING.
+    METHODS resume_two_groups         FOR TESTING.
+ENDCLASS.
+
+
+CLASS ltc_all_errors IMPLEMENTATION.
+
+  METHOD setup.
+    zcl_prc_test_proc_fixture=>delete_own_data( ).
+    fixture = NEW #( ).
+  ENDMETHOD.
+
+
+  METHOD teardown.
+    ROLLBACK ENTITIES.
+    zcl_prc_test_proc_fixture=>delete_own_data( ).
+  ENDMETHOD.
+
+
+  METHOD process.
+    DATA given TYPE zcl_prc_test_proc_fixture=>ty_data.
+    INSERT VALUE #( ref = `O1` state = 'START' step_total = 3 payload = i_payload_1 ) INTO TABLE given-objects.
+    IF i_payload_2 IS NOT INITIAL.
+      INSERT VALUE #( ref = `O2` state = 'START' step_total = 3 payload = i_payload_2 ) INTO TABLE given-objects.
+    ENDIF.
+    fixture->insert_given( given ).
+    fixture->run( ).
+  ENDMETHOD.
+
+
+  METHOD process_again.
+    DATA(uuid) = fixture->uuid( `O1` ).
+    UPDATE zprc_proc_object SET payload_json = @i_payload WHERE uuid = @uuid.
+    COMMIT WORK.
+    fixture->run( i_ignore_restart = abap_true ).
+  ENDMETHOD.
+
+
+  METHOD object_count.
+    SELECT AffectedObjectCount FROM zr_prc_messagetp WITH PRIVILEGED ACCESS
+      WHERE ProcessName      = @zcl_prc_test_proc_fixture=>co_process_name
+        AND MessageClass     = 'ZPRC_TEST_PROC'
+        AND MessageNumber    = '001'
+        AND MessageSeverity  = 'E'
+        AND MessageVariable1 = @i_variable
+      INTO TABLE @DATA(counts).
+    cl_abap_unit_assert=>assert_equals( act = lines( counts ) exp = 1 msg = |One group for { i_variable }| ).
+    r_count = counts[ 1 ]-AffectedObjectCount.
+  ENDMETHOD.
+
+
+  METHOD error_groups.
+    SELECT COUNT(*) FROM zr_prc_messagetp WITH PRIVILEGED ACCESS
+      WHERE ProcessName     = @zcl_prc_test_proc_fixture=>co_process_name
+        AND MessageSeverity = 'E'
+        AND AffectedObjectCount > 0
+      INTO @r_count.
+  ENDMETHOD.
+
+
+  METHOD object_in_two_groups.
+    process( co_a_and_b ).
+
+    cl_abap_unit_assert=>assert_equals( act = object_count( co_error_a ) exp = 1 ).
+    cl_abap_unit_assert=>assert_equals( act = object_count( co_error_b ) exp = 1 ).
+    cl_abap_unit_assert=>assert_equals( act = error_groups( ) exp = 2 msg = 'No other group' ).
+  ENDMETHOD.
+
+
+  METHOD shared_error_one_group.
+    process( i_payload_1 = co_a_and_b i_payload_2 = co_only_b ).
+
+    cl_abap_unit_assert=>assert_equals( act = object_count( co_error_a ) exp = 1 ).
+    cl_abap_unit_assert=>assert_equals( act = object_count( co_error_b ) exp = 2 ).
+  ENDMETHOD.
+
+
+  METHOD failure_message_and_cause.
+    process( co_abstract ).
+
+    cl_abap_unit_assert=>assert_equals( act = object_count( co_error_a ) exp = 1 msg = 'Cause' ).
+    SELECT AffectedObjectCount FROM zr_prc_messagetp WITH PRIVILEGED ACCESS
+      WHERE ProcessName   = @zcl_prc_test_proc_fixture=>co_process_name
+        AND MessageClass  = 'ZPRC_TEST_PROC'
+        AND MessageNumber = '003'
+      INTO TABLE @DATA(counts).
+    cl_abap_unit_assert=>assert_equals( act = lines( counts ) exp = 1 msg = 'Failure message' ).
+    cl_abap_unit_assert=>assert_equals( act = counts[ 1 ]-AffectedObjectCount exp = 1 ).
+  ENDMETHOD.
+
+
+  METHOD same_error_counts_once.
+    process( co_b_twice ).
+
+    cl_abap_unit_assert=>assert_equals( act = object_count( co_error_b ) exp = 1 msg = 'Objects, not messages' ).
+  ENDMETHOD.
+
+
+  METHOD warning_is_no_group.
+    process( co_warning ).
+
+    SELECT COUNT(*) FROM zr_prc_messagetp WITH PRIVILEGED ACCESS
+      WHERE ProcessName     = @zcl_prc_test_proc_fixture=>co_process_name
+        AND MessageSeverity = 'W'
+      INTO @DATA(warnings).
+    cl_abap_unit_assert=>assert_equals( act = warnings exp = 0 msg = 'Other types only as header' ).
+    cl_abap_unit_assert=>assert_equals( act = object_count( co_error_b ) exp = 1 ).
+  ENDMETHOD.
+
+
+  METHOD objects_of_each_group.
+    process( i_payload_1 = co_a_and_b i_payload_2 = co_only_b ).
+
+    SELECT MessageVariable1, ProcessedObjectUUID FROM zr_prc_objectformessagetp WITH PRIVILEGED ACCESS
+      WHERE ProcessName = @zcl_prc_test_proc_fixture=>co_process_name
+      INTO TABLE @DATA(objects).
+    cl_abap_unit_assert=>assert_equals( act = lines( objects ) exp = 3 msg = 'One row per object and error' ).
+    DATA(o1) = fixture->uuid( `O1` ).
+    DATA(o2) = fixture->uuid( `O2` ).
+    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( objects[ MessageVariable1    = co_error_a
+                                                                     ProcessedObjectUUID = o1 ] ) ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( objects[ MessageVariable1    = co_error_b
+                                                                     ProcessedObjectUUID = o1 ] ) ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( objects[ MessageVariable1    = co_error_b
+                                                                     ProcessedObjectUUID = o2 ] ) ) ).
+  ENDMETHOD.
+
+
+  METHOD only_errors_of_last_step.
+    process( co_a_and_b ).
+    process_again( co_only_b ).
+
+    cl_abap_unit_assert=>assert_equals( act = object_count( co_error_a ) exp = 0 msg = 'Solved error' ).
+    cl_abap_unit_assert=>assert_equals( act = object_count( co_error_b ) exp = 1 msg = 'Remaining error' ).
+  ENDMETHOD.
+
+
+  METHOD no_error_after_success.
+    process( co_a_and_b ).
+    process_again( `{}` ).
+
+    cl_abap_unit_assert=>assert_equals( act = object_count( co_error_a ) exp = 0 ).
+    cl_abap_unit_assert=>assert_equals( act = object_count( co_error_b ) exp = 0 ).
+    cl_abap_unit_assert=>assert_equals( act = error_groups( ) exp = 0 msg = 'No current error' ).
+  ENDMETHOD.
+
+
+  METHOD resume_two_groups.
+    process( i_payload_1 = co_a_and_b i_payload_2 = co_only_b ).
+
+    SELECT * FROM zr_prc_messagetp WITH PRIVILEGED ACCESS
+      WHERE ProcessName     = @zcl_prc_test_proc_fixture=>co_process_name
+        AND MessageSeverity = 'E'
+      INTO TABLE @DATA(groups).
+    cl_abap_unit_assert=>assert_equals( act = lines( groups ) exp = 2 msg = 'Both errors selected' ).
+
+    " The same object twice in one EXECUTE would be resumed twice
+    MODIFY ENTITIES OF zr_prc_messagetp
+           ENTITY Message
+           EXECUTE resumeProcessing FROM CORRESPONDING tt_group_keys( groups )
+           FAILED DATA(failed)
+           REPORTED DATA(reported).
+    cl_abap_unit_assert=>assert_initial( act = failed msg = 'Object of both groups resumed once' ).
+    cl_abap_unit_assert=>assert_initial( act = reported-message msg = 'No object left out' ).
+
+    READ ENTITIES OF zr_prc_processedobjecttp
+         ENTITY ProcessedObject FIELDS ( RetryCount RetryDateTime )
+         WITH VALUE #( ( UUID = fixture->uuid( `O1` ) ) ( UUID = fixture->uuid( `O2` ) ) )
+         RESULT DATA(objects).
+    cl_abap_unit_assert=>assert_equals( act = lines( objects ) exp = 2 ).
+    LOOP AT objects INTO DATA(object).
+      cl_abap_unit_assert=>assert_initial( act = object-RetryDateTime msg = 'Every object of the groups resumed' ).
+    ENDLOOP.
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 "! Changed event of a message group: the buffer of triggerChangedEvent is cleared by
 "! CLEANUP, so nothing of a rolled-back LUW reaches the next save in the same session
 CLASS ltc_message_event DEFINITION FINAL

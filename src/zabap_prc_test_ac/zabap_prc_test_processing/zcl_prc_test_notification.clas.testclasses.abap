@@ -189,6 +189,8 @@ CLASS ltc_transitions IMPLEMENTATION.
     cl_abap_unit_assert=>assert_char_cp( act = actual-notification-subject exp = '*2 objects*' ).
     cl_abap_unit_assert=>assert_char_cp( act = actual-notification-body_html exp = '*Header of NTF_E1*' ).
     cl_abap_unit_assert=>assert_char_cp( act = actual-notification-body_html exp = '*Header of NTF_E2*' ).
+    cl_abap_unit_assert=>assert_char_cp( act = actual-notification-body_html exp = '*resume all objects of a message*'
+                                         msg = 'Link to the errors by message' ).
     cl_abap_unit_assert=>assert_false( act = xsdbool( actual-notification-body_html CS 'NTF_OK' )
                                        msg = 'Objects without error are not reported' ).
     cl_abap_unit_assert=>assert_false( act = xsdbool( actual-notification-body_html CS 'NTF_OTHER' )

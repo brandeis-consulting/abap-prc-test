@@ -393,6 +393,7 @@ CLASS ltc_message_app DEFINITION FINAL
 
     METHODS no_resume_if_all_finished FOR TESTING.
     METHODS resume_skips_finished     FOR TESTING.
+    METHODS selection_skips_finished  FOR TESTING.
 
     TYPES ty_group_key TYPE STRUCTURE FOR KEY OF zr_prc_messagetp.
 
@@ -431,6 +432,29 @@ CLASS ltc_message_app IMPLEMENTATION.
       WHERE ProcessName     = @zcl_prc_test_final_proc=>co_process_name
         AND MessageSeverity = 'E'
       INTO @r_count.
+  ENDMETHOD.
+
+
+  METHOD selection_skips_finished.
+    " Several objects selected in the object app: the finished one is refused, the other resumed
+    lcl_objects=>process( 'ERROR1' ).
+    DATA(finished) = lcl_objects=>result( 'FINAL1' )-uuid.
+    DATA(open)     = lcl_objects=>result( 'ERROR1' )-uuid.
+
+    MODIFY ENTITIES OF zr_prc_processedobjecttp
+           ENTITY ProcessedObject
+           EXECUTE resumeProcessing FROM VALUE #( ( UUID = finished ) ( UUID = open ) )
+           FAILED DATA(failed).
+    cl_abap_unit_assert=>assert_equals( act = lines( failed-processedobject ) exp = 1 ).
+    cl_abap_unit_assert=>assert_equals( act = failed-processedobject[ 1 ]-UUID exp = finished ).
+    cl_abap_unit_assert=>assert_equals( act = failed-processedobject[ 1 ]-%fail-cause
+                                        exp = if_abap_behv=>cause-disabled ).
+
+    READ ENTITIES OF zr_prc_processedobjecttp
+         ENTITY ProcessedObject FIELDS ( RetryDateTime )
+         WITH VALUE #( ( UUID = open ) )
+         RESULT DATA(objects).
+    cl_abap_unit_assert=>assert_initial( act = objects[ 1 ]-RetryDateTime msg = 'Open object resumed' ).
   ENDMETHOD.
 
 
