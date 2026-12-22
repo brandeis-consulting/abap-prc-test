@@ -44,9 +44,10 @@ CLASS ltc_processed_object DEFINITION FINAL FOR TESTING
   DURATION SHORT RISK LEVEL HARMLESS.
 
   PRIVATE SECTION.
-    CONSTANTS c_allowed     TYPE zprc_process_name VALUE 'ZPRC_AUTH_TEST_A'.
-    CONSTANTS c_not_allowed TYPE zprc_process_name VALUE 'ZPRC_AUTH_TEST_B'.
-    CONSTANTS c_factory     TYPE string            VALUE 'ZCL_PRC_TEST_PROC_PROCESS'.
+    CONSTANTS c_allowed       TYPE zprc_process_name VALUE zcl_prc_test_proc_process=>co_process_name.
+    CONSTANTS c_factory       TYPE string            VALUE 'ZCL_PRC_TEST_PROC_PROCESS'.
+    CONSTANTS c_not_allowed   TYPE zprc_process_name VALUE zcl_prc_test_sim_proc=>co_process_name.
+    CONSTANTS c_other_factory TYPE string            VALUE 'ZCL_PRC_TEST_SIM_PROC'.
 
     METHODS teardown.
 
@@ -79,7 +80,9 @@ CLASS ltc_processed_object IMPLEMENTATION.
            EXECUTE createProcessedObject
            FROM VALUE #( ( %cid   = 'CID'
                            %param = VALUE #( processName      = i_process_name
-                                             factoryClassName = c_factory
+                                             factoryClassName = COND #( WHEN i_process_name = c_allowed
+                                                                        THEN c_factory
+                                                                        ELSE c_other_factory )
                                              processedObject  = 'AUTH_TEST' ) ) )
            MAPPED DATA(mapped)
            FAILED DATA(failed).
@@ -97,7 +100,7 @@ CLASS ltc_processed_object IMPLEMENTATION.
            EXECUTE createProcessedObject
            FROM VALUE #( ( %cid   = 'CID'
                            %param = VALUE #( processName      = c_not_allowed
-                                             factoryClassName = c_factory
+                                             factoryClassName = c_other_factory
                                              processedObject  = 'AUTH_TEST' ) ) )
            MAPPED DATA(mapped)
            FAILED DATA(failed)
@@ -229,7 +232,7 @@ CLASS ltc_object_of_run DEFINITION FINAL FOR TESTING
   DURATION SHORT RISK LEVEL HARMLESS.
 
   PRIVATE SECTION.
-    CONSTANTS c_process     TYPE zprc_process_name VALUE 'ZPRC_AUTH_TEST_A'.
+    CONSTANTS c_process     TYPE zprc_process_name VALUE zcl_prc_test_proc_process=>co_process_name.
     CONSTANTS c_application TYPE zprc_run_app_name VALUE 'ZPRC_AUTH_APP_A'.
     CONSTANTS c_factory     TYPE string            VALUE 'ZCL_PRC_TEST_PROC_PROCESS'.
 

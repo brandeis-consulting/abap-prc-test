@@ -10,6 +10,8 @@ CLASS ltc_create DEFINITION FINAL
     METHODS derived_fields_are_set      FOR TESTING.
     METHODS create_does_not_commit      FOR TESTING.
     METHODS create_and_process_commits  FOR TESTING.
+    METHODS class_of_other_process      FOR TESTING.
+    METHODS broken_class_is_created     FOR TESTING.
 
     METHODS to_create RETURNING VALUE(r_objects) TYPE zcl_prc_processing_api=>tt_create_processed_objects.
 ENDCLASS.
@@ -80,6 +82,44 @@ CLASS ltc_create IMPLEMENTATION.
       INTO @DATA(latest_step).
     cl_abap_unit_assert=>assert_subrc( msg = 'Committed by the API' ).
     cl_abap_unit_assert=>assert_not_initial( act = latest_step msg = 'Processed (at least one step)' ).
+  ENDMETHOD.
+
+
+  METHOD class_of_other_process.
+    " One wrong object in the list: nothing is created
+    DATA(objects) = VALUE zcl_prc_processing_api=>tt_create_processed_objects(
+        BASE to_create( )
+        ( processName      = zcl_prc_test_proc_fixture=>co_process_name
+          factoryClassName = zcl_prc_test_sim_proc=>co_class_name
+          processedObject  = co_external_id ) ).
+    TRY.
+        zcl_prc_processing_api=>get_instance( )->create( objects ).
+        cl_abap_unit_assert=>fail( msg = 'Class of another process accepted' ).
+      CATCH zcx_prc_process_definition INTO DATA(error).
+        cl_abap_unit_assert=>assert_equals( act = error->if_t100_message~t100key-msgid exp = 'ZPRC_PROCESS_MESSAGE' ).
+        cl_abap_unit_assert=>assert_equals( act = error->if_t100_message~t100key-msgno exp = '032' ).
+    ENDTRY.
+
+    SELECT SINGLE @abap_true FROM zr_prc_processedobject WITH PRIVILEGED ACCESS
+      WHERE ProcessName               = @zcl_prc_test_proc_fixture=>co_process_name
+        AND ExternalProcessedObjectID = @co_external_id
+      INTO @DATA(exists).
+    cl_abap_unit_assert=>assert_initial( act = exists msg = 'Nothing created' ).
+  ENDMETHOD.
+
+
+  METHOD broken_class_is_created.
+    " A class that cannot be loaded does not lose the object: its first step fails visibly
+    zcl_prc_processing_api=>get_instance( )->create(
+        VALUE #( ( processName      = zcl_prc_test_proc_fixture=>co_process_name
+                   factoryClassName = 'ZCL_PRC_DOES_NOT_EXIST'
+                   processedObject  = co_external_id ) ) ).
+
+    SELECT SINGLE @abap_true FROM zr_prc_processedobject WITH PRIVILEGED ACCESS
+      WHERE ProcessName               = @zcl_prc_test_proc_fixture=>co_process_name
+        AND ExternalProcessedObjectID = @co_external_id
+      INTO @DATA(exists).
+    cl_abap_unit_assert=>assert_true( act = exists msg = 'Created although the class cannot be loaded' ).
   ENDMETHOD.
 
 ENDCLASS.

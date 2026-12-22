@@ -85,6 +85,8 @@ ENDCLASS.
 CLASS lcl_plain_job DEFINITION FINAL INHERITING FROM zcl_prc_run_job FOR TESTING.
   PUBLIC SECTION.
     CONSTANTS co_ids TYPE zif_prc_run=>ty_run_parameter VALUE 'S_ID'.
+    "! Class of another process than the process name of the job
+    DATA mv_other_class TYPE abap_bool.
     METHODS if_apj_dt_exec_object~get_parameters REDEFINITION.
   PROTECTED SECTION.
     METHODS select               REDEFINITION.
@@ -108,7 +110,10 @@ CLASS lcl_plain_job IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD get_process.
-    r_process = VALUE #( name = zcl_prc_test_proc_fixture=>co_process_name factory_class = zcl_prc_test_proc_fixture=>co_factory ).
+    r_process = VALUE #( name          = zcl_prc_test_proc_fixture=>co_process_name
+                         factory_class = COND #( WHEN mv_other_class = abap_true
+                                                 THEN zcl_prc_test_sim_proc=>co_class_name
+                                                 ELSE zcl_prc_test_proc_fixture=>co_factory ) ).
   ENDMETHOD.
 
   METHOD get_application_name.
@@ -128,6 +133,7 @@ CLASS ltc_continue_run DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION
     METHODS teardown.
     METHODS planned_run_is_continued FOR TESTING.
     METHODS unknown_run_aborts       FOR TESTING.
+    METHODS other_class_aborts_run   FOR TESTING.
 ENDCLASS.
 
 CLASS ltc_continue_run IMPLEMENTATION.
@@ -177,6 +183,32 @@ CLASS ltc_continue_run IMPLEMENTATION.
         cl_abap_unit_assert=>assert_equals( act = abort->if_t100_message~t100key-msgno exp = '003'
                                             msg = 'Unexpected error while updating run' ).
     ENDTRY.
+  ENDMETHOD.
+
+  METHOD other_class_aborts_run.
+    " The class of the job belongs to another process: no object, the reason is at the run
+    INSERT zprc_run FROM @( VALUE #( uuid             = mv_run_uuid
+                                     app_name         = zcl_prc_test_proc_fixture=>co_application_name
+                                     execution_status = zif_prc_run=>co_execution_status-planned ) ).
+    COMMIT WORK.
+
+    DATA(job) = NEW lcl_plain_job( ).
+    job->mv_other_class = abap_true.
+    TRY.
+        job->if_apj_rt_exec_object~execute(
+            VALUE #( ( selname = lcl_plain_job=>co_ids kind = 'S' sign = 'I' option = 'EQ' low = 'OTHER1' )
+                     ( selname = zif_prc_run=>co_parameter-p_uuid kind = 'P' low = CONV #( mv_run_uuid ) ) ) ).
+        cl_abap_unit_assert=>fail( msg = 'Class of another process accepted' ).
+      CATCH cx_apj_rt_content INTO DATA(abort).
+        cl_abap_unit_assert=>assert_equals( act = abort->if_t100_message~t100key-msgno exp = '032' ).
+    ENDTRY.
+
+    SELECT SINGLE execution_status, msgid, msgno FROM zprc_run WHERE uuid = @mv_run_uuid INTO @DATA(run).
+    cl_abap_unit_assert=>assert_equals( act = run-execution_status exp = zif_prc_run=>co_execution_status-aborted ).
+    cl_abap_unit_assert=>assert_equals( act = run-msgid exp = 'ZPRC_PROCESS_MESSAGE' ).
+    cl_abap_unit_assert=>assert_equals( act = run-msgno exp = '032' msg = 'Reason at the run' ).
+    SELECT COUNT(*) FROM zprc_proc_object WHERE run_uuid = @mv_run_uuid INTO @DATA(objects).
+    cl_abap_unit_assert=>assert_equals( act = objects exp = 0 msg = 'No object created' ).
   ENDMETHOD.
 ENDCLASS.
 
@@ -383,6 +415,7 @@ CLASS ltc_error_branches DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATI
     METHODS teardown.
     METHODS loader_without_name      FOR TESTING.
     METHODS create_with_broken_class FOR TESTING.
+    METHODS create_with_other_class  FOR TESTING.
 ENDCLASS.
 
 CLASS ltc_error_branches IMPLEMENTATION.
@@ -417,5 +450,30 @@ CLASS ltc_error_branches IMPLEMENTATION.
       ENDIF.
     ENDLOOP.
     cl_abap_unit_assert=>assert_true( act = found msg = 'Process class ... cannot be loaded (021)' ).
+  ENDMETHOD.
+
+  METHOD create_with_other_class.
+    " The class belongs to another process: a data check, also for privileged callers
+    DATA create TYPE TABLE FOR ACTION IMPORT zr_prc_processedobjecttp\\ProcessedObject~createProcessedObject.
+    create = VALUE #( ( %cid   = 'C1'
+                        %param = VALUE #( processName      = zcl_prc_test_proc_fixture=>co_process_name
+                                          factoryClassName = zcl_prc_test_sim_proc=>co_class_name
+                                          processedObject  = 'OTHER' ) ) ).
+
+    MODIFY ENTITIES OF zr_prc_processedobjecttp
+           ENTITY ProcessedObject EXECUTE createProcessedObject FROM create
+           FAILED DATA(failed)
+           REPORTED DATA(reported).
+    cl_abap_unit_assert=>assert_not_initial( act = failed-processedobject msg = 'Rejected in the precheck' ).
+    cl_abap_unit_assert=>assert_equals( act = reported-processedobject[ 1 ]-%msg->if_t100_message~t100key-msgno
+                                        exp = '032' ).
+
+    MODIFY ENTITIES OF zr_prc_processedobjecttp PRIVILEGED
+           ENTITY ProcessedObject EXECUTE createProcessedObject FROM create
+           FAILED DATA(failed_privileged)
+           REPORTED DATA(reported_privileged).
+    cl_abap_unit_assert=>assert_not_initial( act = failed_privileged-processedobject msg = 'Rejected with PRIVILEGED' ).
+    cl_abap_unit_assert=>assert_equals( act = reported_privileged-processedobject[ 1 ]-%msg->if_t100_message~t100key-msgno
+                                        exp = '032' ).
   ENDMETHOD.
 ENDCLASS.

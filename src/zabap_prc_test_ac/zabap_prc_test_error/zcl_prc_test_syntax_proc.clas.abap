@@ -11,6 +11,8 @@ CLASS zcl_prc_test_syntax_proc DEFINITION
 
   PUBLIC SECTION.
     INTERFACES zif_prc_process.
+
+    CONSTANTS co_process_name TYPE zprc_process_name VALUE 'TEST_SYNTAX_ERROR'.
   PROTECTED SECTION.
   PRIVATE SECTION.
     CONSTANTS co_handler_class TYPE string VALUE `ZCL_PRC_TEST_SYNTAX_HANDLER`.

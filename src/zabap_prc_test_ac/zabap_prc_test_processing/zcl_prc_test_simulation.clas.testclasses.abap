@@ -167,7 +167,9 @@ CLASS ltc_engine DEFINITION FINAL
     METHODS given_run IMPORTING i_simulation TYPE abap_boolean.
     "! Creates and processes one object of the run
     METHODS process IMPORTING i_id    TYPE csequence
+                              i_name  TYPE zprc_process_name       DEFAULT zcl_prc_test_sim_proc=>co_process_name
                               i_class TYPE zprc_process_impl_class DEFAULT zcl_prc_test_sim_proc=>co_class_name.
+    "! The object of the run with this ID
     METHODS result IMPORTING i_id            TYPE csequence
                    RETURNING VALUE(r_result) TYPE ty_result.
 ENDCLASS.
@@ -185,6 +187,8 @@ CLASS ltc_engine IMPLEMENTATION.
   METHOD teardown.
     ROLLBACK ENTITIES.
     zcl_prc_test_proc_fixture=>delete_own_data( zcl_prc_test_sim_proc=>co_process_name ).
+    zcl_prc_test_proc_fixture=>delete_own_data( zcl_prc_test_final_proc=>co_process_name ).
+    zcl_prc_test_proc_fixture=>delete_own_data( zcl_prc_test_bgpf_proc=>co_process_name ).
     DELETE FROM zprc_run WHERE uuid = @run_uuid.
     DELETE FROM zprc_test_bgpf WHERE id = @zcl_prc_test_sim_proc=>co_marker_id.
     COMMIT WORK.
@@ -207,7 +211,7 @@ CLASS ltc_engine IMPLEMENTATION.
     zcl_prc_processing_api=>get_instance( )->create_and_process(
         VALUE #( ( processedObject  = i_id
                    runUUID          = run_uuid
-                   processName      = zcl_prc_test_sim_proc=>co_process_name
+                   processName      = i_name
                    factoryClassName = i_class ) ) ).
   ENDMETHOD.
 
@@ -215,7 +219,7 @@ CLASS ltc_engine IMPLEMENTATION.
   METHOD result.
     SELECT SINGLE uuid, state, retry_count, retry_datetime, latest_step_uuid
       FROM zprc_proc_object
-      WHERE process_name            = @zcl_prc_test_sim_proc=>co_process_name
+      WHERE run_uuid                = @run_uuid
         AND ext_processed_object_id = @i_id
       INTO @DATA(object).
     cl_abap_unit_assert=>assert_subrc( msg = |Object { i_id } exists| ).
@@ -287,7 +291,9 @@ CLASS ltc_engine IMPLEMENTATION.
   METHOD end_with_error_only_028.
     " ZCL_PRC_TEST_FINAL_PROC ends an object FINAL* with an error
     given_run( abap_true ).
-    process( i_id = 'FINAL1' i_class = zcl_prc_test_final_proc=>co_class_name ).
+    process( i_id    = 'FINAL1'
+             i_name  = zcl_prc_test_final_proc=>co_process_name
+             i_class = zcl_prc_test_final_proc=>co_class_name ).
 
     DATA(result) = result( 'FINAL1' ).
     cl_abap_unit_assert=>assert_equals( act = result-state exp = zif_prc_process=>co_finished ).
@@ -300,7 +306,9 @@ CLASS ltc_engine IMPLEMENTATION.
   METHOD denied_process_not_called.
     " ZCL_PRC_TEST_BGPF_PROC does not implement SUPPORTS_SIMULATION
     given_run( abap_true ).
-    process( i_id = 'SIM_DENIED' i_class = zcl_prc_test_bgpf_proc=>co_class_name ).
+    process( i_id    = 'SIM_DENIED'
+             i_name  = zcl_prc_test_bgpf_proc=>co_process_name
+             i_class = zcl_prc_test_bgpf_proc=>co_class_name ).
 
     DATA(result) = result( 'SIM_DENIED' ).
     cl_abap_unit_assert=>assert_equals( act = result-state exp = zif_prc_process=>co_finished ).
@@ -360,7 +368,10 @@ CLASS lcl_job IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD get_process.
-    r_process = VALUE #( name = zcl_prc_test_sim_proc=>co_process_name factory_class = process_class ).
+    r_process = VALUE #( name          = COND #( WHEN process_class = zcl_prc_test_bgpf_proc=>co_class_name
+                                                 THEN zcl_prc_test_bgpf_proc=>co_process_name
+                                                 ELSE zcl_prc_test_sim_proc=>co_process_name )
+                         factory_class = process_class ).
   ENDMETHOD.
 
   METHOD get_application_name.

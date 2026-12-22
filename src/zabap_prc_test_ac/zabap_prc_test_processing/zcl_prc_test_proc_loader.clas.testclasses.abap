@@ -7,6 +7,10 @@ CLASS ltc_loader DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION SHORT
     METHODS class_without_interface   FOR TESTING.
     METHODS interface_is_no_class     FOR TESTING.
     METHODS buffered_per_session      FOR TESTING.
+    METHODS process_name_matches      FOR TESTING.
+    METHODS other_process_name        FOR TESTING.
+    METHODS no_process_name_constant  FOR TESTING.
+    METHODS name_of_unloadable_class  FOR TESTING.
 
     METHODS assert_not_loaded
       IMPORTING i_class_name TYPE csequence.
@@ -47,6 +51,46 @@ CLASS ltc_loader IMPLEMENTATION.
     DATA(second) = zcl_prc_process_loader=>get_process( to_lower( |  { zcl_prc_test_proc_fixture=>co_factory }| ) ).
     cl_abap_unit_assert=>assert_bound( act = second ).
     cl_abap_unit_assert=>assert_false( act = xsdbool( first = second ) msg = 'A new instance per call' ).
+  ENDMETHOD.
+
+
+  METHOD process_name_matches.
+    cl_abap_unit_assert=>assert_initial( zcl_prc_process_loader=>check_process_name(
+                                             i_class_name   = zcl_prc_test_proc_process=>co_class_name
+                                             i_process_name = zcl_prc_test_proc_process=>co_process_name ) ).
+  ENDMETHOD.
+
+
+  METHOD other_process_name.
+    DATA(error) = zcl_prc_process_loader=>check_process_name(
+                      i_class_name   = zcl_prc_test_proc_process=>co_class_name
+                      i_process_name = zcl_prc_test_sim_proc=>co_process_name ).
+    cl_abap_unit_assert=>assert_equals( act = error
+                                        exp = VALUE symsg( msgty = 'E'
+                                                           msgid = 'ZPRC_PROCESS_MESSAGE'
+                                                           msgno = '032'
+                                                           msgv1 = zcl_prc_test_proc_process=>co_class_name
+                                                           msgv2 = zcl_prc_test_proc_process=>co_process_name
+                                                           msgv3 = zcl_prc_test_sim_proc=>co_process_name ) ).
+  ENDMETHOD.
+
+
+  METHOD no_process_name_constant.
+    DATA(error) = zcl_prc_process_loader=>check_process_name( i_class_name   = 'ZCL_PRC_TEST_ABSTRACT_PROC'
+                                                              i_process_name = 'TEST_ABSTRACT' ).
+    cl_abap_unit_assert=>assert_equals( act = error
+                                        exp = VALUE symsg( msgty = 'E'
+                                                           msgid = 'ZPRC_PROCESS_MESSAGE'
+                                                           msgno = '033'
+                                                           msgv1 = 'ZCL_PRC_TEST_ABSTRACT_PROC' ) ).
+  ENDMETHOD.
+
+
+  METHOD name_of_unloadable_class.
+    " Reported by GET_PROCESS and by the first step, not here
+    cl_abap_unit_assert=>assert_initial( zcl_prc_process_loader=>check_process_name(
+                                             i_class_name   = 'ZCL_PRC_DOES_NOT_EXIST'
+                                             i_process_name = 'TEST_PROC' ) ).
   ENDMETHOD.
 
 

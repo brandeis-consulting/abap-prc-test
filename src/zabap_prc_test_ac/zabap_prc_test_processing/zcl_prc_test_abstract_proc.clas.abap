@@ -1,6 +1,7 @@
 "! <p class="shorttext synchronized">PRC Test: Abstract process class</p>
 "! Implements ZIF_PRC_PROCESS but cannot be instantiated: RTTI describes it, CREATE
-"! OBJECT fails. Used by the tests of ZCL_PRC_PROCESS_LOADER.
+"! OBJECT fails. Has no constant CO_PROCESS_NAME on purpose. Used by the tests of
+"! ZCL_PRC_PROCESS_LOADER.
 CLASS zcl_prc_test_abstract_proc DEFINITION PUBLIC ABSTRACT CREATE PUBLIC.
   PUBLIC SECTION.
     INTERFACES zif_prc_process.
