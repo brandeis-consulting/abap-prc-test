@@ -147,6 +147,7 @@ CLASS ltc_engine DEFINITION FINAL
              simulation     TYPE abap_boolean,
              header         TYPE zprc_proc_msg,
              has_info_028   TYPE abap_bool,
+             has_info_030   TYPE abap_bool,
              marker_saved   TYPE abap_bool,
            END OF ty_result.
 
@@ -158,6 +159,7 @@ CLASS ltc_engine DEFINITION FINAL
     METHODS success_saves_step_only     FOR TESTING.
     METHODS error_finished_no_retry     FOR TESTING.
     METHODS finding_finished_no_retry   FOR TESTING.
+    METHODS end_with_error_only_028     FOR TESTING.
     METHODS denied_process_not_called   FOR TESTING.
     METHODS without_simulation_saves    FOR TESTING.
 
@@ -231,6 +233,7 @@ CLASS ltc_engine IMPLEMENTATION.
     r_result-retry_datetime = object-retry_datetime.
     r_result-header         = VALUE #( messages[ is_header = abap_true ] OPTIONAL ).
     r_result-has_info_028   = xsdbool( line_exists( messages[ msgid = 'ZPRC_PROCESS_MESSAGE' msgno = '028' ] ) ).
+    r_result-has_info_030   = xsdbool( line_exists( messages[ msgid = 'ZPRC_PROCESS_MESSAGE' msgno = '030' ] ) ).
 
     SELECT SINGLE @abap_true FROM zprc_test_bgpf
       WHERE id = @zcl_prc_test_sim_proc=>co_marker_id
@@ -278,6 +281,19 @@ CLASS ltc_engine IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = result-header-msgty exp = 'E' msg = 'Finding as header' ).
     cl_abap_unit_assert=>assert_true( act = result-has_info_028 ).
     cl_abap_unit_assert=>assert_false( act = result-marker_saved ).
+  ENDMETHOD.
+
+
+  METHOD end_with_error_only_028.
+    " ZCL_PRC_TEST_FINAL_PROC ends an object FINAL* with an error
+    given_run( abap_true ).
+    process( i_id = 'FINAL1' i_class = zcl_prc_test_final_proc=>co_class_name ).
+
+    DATA(result) = result( 'FINAL1' ).
+    cl_abap_unit_assert=>assert_equals( act = result-state exp = zif_prc_process=>co_finished ).
+    cl_abap_unit_assert=>assert_equals( act = result-header-msgty exp = 'E' ).
+    cl_abap_unit_assert=>assert_true( act = result-has_info_028 ).
+    cl_abap_unit_assert=>assert_false( act = result-has_info_030 msg = '028 says already that nothing was saved' ).
   ENDMETHOD.
 
 

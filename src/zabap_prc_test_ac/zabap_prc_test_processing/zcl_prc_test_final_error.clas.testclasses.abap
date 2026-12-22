@@ -9,6 +9,8 @@ CLASS lcl_objects DEFINITION FINAL FOR TESTING.
              retry_count    TYPE zprc_proc_object-retry_count,
              retry_datetime TYPE zprc_proc_object-retry_datetime,
              header         TYPE zprc_proc_msg,
+             "! Messages ZPRC_PROCESS_MESSAGE/030 "Changes of this step were rolled back"
+             rollback_infos TYPE STANDARD TABLE OF zprc_proc_msg WITH EMPTY KEY,
              marker_saved   TYPE abap_bool,
            END OF ty_result.
 
@@ -57,6 +59,13 @@ CLASS lcl_objects IMPLEMENTATION.
       WHERE processed_step_uuid = @object-latest_step_uuid
         AND is_header           = @abap_true
       INTO CORRESPONDING FIELDS OF @r_result-header.
+
+    SELECT msgty, msgid, msgno, is_header
+      FROM zprc_proc_msg
+      WHERE processed_step_uuid = @object-latest_step_uuid
+        AND msgid               = 'ZPRC_PROCESS_MESSAGE'
+        AND msgno               = '030'
+      INTO CORRESPONDING FIELDS OF TABLE @r_result-rollback_infos.
 
     SELECT SINGLE @abap_true FROM zprc_test_bgpf
       WHERE id = @zcl_prc_test_final_proc=>co_marker_id
@@ -166,6 +175,8 @@ CLASS ltc_engine DEFINITION FINAL
 
     METHODS final_error_rolled_back  FOR TESTING.
     METHODS final_error_not_retried  FOR TESTING.
+    METHODS rollback_is_told         FOR TESTING.
+    METHODS no_rollback_message      FOR TESTING.
     METHODS success_saves            FOR TESTING.
     METHODS ordinary_error_retried   FOR TESTING.
     METHODS finding_saved_retried    FOR TESTING.
@@ -212,6 +223,25 @@ CLASS ltc_engine IMPLEMENTATION.
     DATA(result) = lcl_objects=>result( 'FINAL1' ).
     cl_abap_unit_assert=>assert_initial( act = result-retry_count msg = 'No retry' ).
     cl_abap_unit_assert=>assert_initial( act = result-retry_datetime msg = 'No retry' ).
+  ENDMETHOD.
+
+
+  METHOD rollback_is_told.
+    lcl_objects=>process( 'FINAL1' ).
+
+    DATA(result) = lcl_objects=>result( 'FINAL1' ).
+    cl_abap_unit_assert=>assert_equals( act = lines( result-rollback_infos ) exp = 1 msg = 'Rollback is told once' ).
+    cl_abap_unit_assert=>assert_equals( act = result-rollback_infos[ 1 ]-msgty exp = 'I' ).
+    cl_abap_unit_assert=>assert_initial( act = result-rollback_infos[ 1 ]-is_header msg = 'The error stays the header' ).
+  ENDMETHOD.
+
+
+  METHOD no_rollback_message.
+    " Success and findings keep their changes; a failed step is shown as failed
+    LOOP AT VALUE string_table( ( `OK1` ) ( `FINDING1` ) ( `ERROR1` ) ) INTO DATA(id).
+      lcl_objects=>process( id ).
+      cl_abap_unit_assert=>assert_initial( act = lcl_objects=>result( id )-rollback_infos msg = id ).
+    ENDLOOP.
   ENDMETHOD.
 
 

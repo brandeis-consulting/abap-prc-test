@@ -66,4 +66,9 @@ CLASS zcl_prc_test_final_proc IMPLEMENTATION.
     CLEAR r_relative_url.
   ENDMETHOD.
 
+
+  METHOD zif_prc_process~supports_simulation.
+    r_result = abap_true.
+  ENDMETHOD.
+
 ENDCLASS.
