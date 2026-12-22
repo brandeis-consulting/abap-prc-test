@@ -238,7 +238,8 @@ CLASS zcl_prc_test_proc_fixture IMPLEMENTATION.
     DELETE FROM zprc_proc_step   WHERE processed_object_uuid IN @lt_objects.
     DELETE FROM zprc_proc_object WHERE uuid                  IN @lt_objects.
     IF lt_runs IS NOT INITIAL.
-      DELETE FROM zprc_run WHERE uuid IN @lt_runs.
+      DELETE FROM zprc_run_params WHERE job_uuid IN @lt_runs.
+      DELETE FROM zprc_run        WHERE uuid     IN @lt_runs.
     ENDIF.
     COMMIT WORK.
   ENDMETHOD.

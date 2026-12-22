@@ -433,14 +433,7 @@ CLASS ltc_run_job IMPLEMENTATION.
 
   METHOD teardown.
     ROLLBACK ENTITIES.
-    " Parameters of a run created by the job directly; the fixture deletes the run with its objects
-    SELECT DISTINCT run_uuid FROM zprc_proc_object
-      WHERE process_name = @zcl_prc_test_sim_proc=>co_process_name
-        AND run_uuid    <> @run_uuid
-      INTO TABLE @DATA(direct_runs).
-    LOOP AT direct_runs INTO DATA(direct_run).
-      DELETE FROM zprc_run_params WHERE job_uuid = @direct_run-run_uuid.
-    ENDLOOP.
+    " Also deletes the run that a direct job created, with its parameters
     zcl_prc_test_proc_fixture=>delete_own_data( zcl_prc_test_sim_proc=>co_process_name ).
     DELETE FROM zprc_run_params WHERE job_uuid = @run_uuid.
     DELETE FROM zprc_run WHERE uuid = @run_uuid.

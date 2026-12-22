@@ -72,6 +72,8 @@ CLASS ltc_run_job IMPLEMENTATION.
     ROLLBACK ENTITIES.
     zcl_prc_test_proc_fixture=>delete_own_data( ).
     " Aborted test runs have no objects: delete them by their token
+    DELETE FROM zprc_run_params
+      WHERE job_uuid IN ( SELECT uuid FROM zprc_run WHERE msgv1 = @lcl_test_job=>co_token ).
     DELETE FROM zprc_run WHERE msgv1 = @lcl_test_job=>co_token.
     COMMIT WORK.
   ENDMETHOD.
