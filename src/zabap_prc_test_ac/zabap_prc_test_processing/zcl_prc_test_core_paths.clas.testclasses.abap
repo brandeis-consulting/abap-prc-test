@@ -181,6 +181,90 @@ CLASS ltc_continue_run IMPLEMENTATION.
 ENDCLASS.
 
 
+"! P_UUID names a run of another application: the job aborts, the run stays as it is
+CLASS ltc_foreign_run DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION MEDIUM.
+  PRIVATE SECTION.
+    CONSTANTS co_foreign_application TYPE zprc_run_app_name VALUE 'TEST_RUN_OTHER'.
+
+    DATA mv_run_uuid TYPE sysuuid_x16.
+    METHODS setup.
+    METHODS teardown.
+    METHODS stays_untouched             FOR TESTING.
+    METHODS untouched_without_authority FOR TESTING.
+    METHODS assert_job_leaves_it_alone.
+ENDCLASS.
+
+CLASS ltc_foreign_run IMPLEMENTATION.
+  METHOD setup.
+    zcl_prc_test_proc_fixture=>delete_own_data( ).
+    mv_run_uuid = xco_cp=>uuid( )->value.
+    INSERT zprc_run FROM @( VALUE #( uuid             = mv_run_uuid
+                                     app_name         = co_foreign_application
+                                     execution_status = zif_prc_run=>co_execution_status-planned ) ).
+    COMMIT WORK.
+  ENDMETHOD.
+
+  METHOD teardown.
+    cl_aunit_authority_check=>get_controller( )->reset( ).
+    ROLLBACK ENTITIES.
+    zcl_prc_test_proc_fixture=>delete_own_data( ).
+    DELETE FROM zprc_run_params WHERE job_uuid = @mv_run_uuid.
+    DELETE FROM zprc_run        WHERE uuid     = @mv_run_uuid.
+    COMMIT WORK.
+  ENDMETHOD.
+
+  METHOD stays_untouched.
+    assert_job_leaves_it_alone( ).
+  ENDMETHOD.
+
+  METHOD untouched_without_authority.
+    " Display (03) only: the job may not start runs of its own application either
+    DATA(authorization) = VALUE cl_aunit_auth_check_types_def=>authorization(
+        ( fieldname   = 'ZPRCRUNAPP'
+          fieldvalues = VALUE #( ( lower_value = zcl_prc_test_proc_fixture=>co_application_name ) ) )
+        ( fieldname   = 'ACTVT' fieldvalues = VALUE #( ( lower_value = '03' ) ) ) ).
+    TRY.
+        cl_aunit_authority_check=>get_controller( )->restrict_authorizations_to(
+            cl_aunit_authority_check=>create_auth_object_set(
+                VALUE #( ( role_authorizations = VALUE #( ( object         = zcl_prc_auth_run=>co_auth_object
+                                                            authorizations = VALUE #( ( authorization ) ) ) )
+                           users               = VALUE #( ( sy-uname ) ) ) ) ) ).
+      CATCH cx_abap_auth_check_exception INTO DATA(error).
+        cl_abap_unit_assert=>fail( msg = |Restricting authorizations failed: { error->get_text( ) }| ).
+    ENDTRY.
+
+    assert_job_leaves_it_alone( ).
+  ENDMETHOD.
+
+  METHOD assert_job_leaves_it_alone.
+    DATA abort TYPE REF TO cx_apj_rt_content.
+
+    SELECT SINGLE * FROM zprc_run WHERE uuid = @mv_run_uuid INTO @DATA(before).
+    TRY.
+        NEW lcl_plain_job( )->if_apj_rt_exec_object~execute(
+            VALUE #( ( selname = lcl_plain_job=>co_ids kind = 'S' sign = 'I' option = 'EQ' low = 'FOREIGN1' )
+                     ( selname = zif_prc_run=>co_parameter-p_uuid kind = 'P' low = CONV #( mv_run_uuid ) ) ) ).
+      CATCH cx_apj_rt_content INTO abort ##NO_HANDLER.
+        " checked below, after the run
+    ENDTRY.
+
+    SELECT SINGLE * FROM zprc_run WHERE uuid = @mv_run_uuid INTO @DATA(after).
+    cl_abap_unit_assert=>assert_equals( act = after exp = before msg = 'Run of another application changed'
+                                        quit = if_abap_unit_constant=>quit-no ).
+    SELECT COUNT(*) FROM zprc_run_params WHERE job_uuid = @mv_run_uuid INTO @DATA(parameters).
+    cl_abap_unit_assert=>assert_equals( act = parameters exp = 0 msg = 'Parameters added to the other run'
+                                        quit = if_abap_unit_constant=>quit-no ).
+    SELECT COUNT(*) FROM zprc_proc_object WHERE run_uuid = @mv_run_uuid INTO @DATA(objects).
+    cl_abap_unit_assert=>assert_equals( act = objects exp = 0 msg = 'Objects added to the other run'
+                                        quit = if_abap_unit_constant=>quit-no ).
+    cl_abap_unit_assert=>assert_bound( act = abort msg = 'Job aborted' ).
+    cl_abap_unit_assert=>assert_equals( act = abort->if_t100_message~t100key-msgid exp = 'ZPRC_RUN' ).
+    cl_abap_unit_assert=>assert_equals( act = abort->if_t100_message~t100key-msgno exp = '015'
+                                        msg = 'Run does not belong to the application' ).
+  ENDMETHOD.
+ENDCLASS.
+
+
 "! Prepare steps of the notifications in this session, process classes, job interface
 CLASS ltc_notifications DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION MEDIUM.
   PRIVATE SECTION.
