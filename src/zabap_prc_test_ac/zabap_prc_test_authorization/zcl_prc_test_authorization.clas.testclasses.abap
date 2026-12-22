@@ -54,9 +54,11 @@ CLASS ltc_processed_object DEFINITION FINAL FOR TESTING
     METHODS create_unauthorized FOR TESTING.
     METHODS create_authorized   FOR TESTING.
     METHODS create_privileged   FOR TESTING.
-    METHODS update_unauthorized FOR TESTING.
-    METHODS update_authorized   FOR TESTING.
+    METHODS trigger_event_unauthorized FOR TESTING.
+    METHODS trigger_event_authorized   FOR TESTING.
     METHODS delete_unauthorized FOR TESTING.
+    METHODS engine_fields_protected  FOR TESTING.
+    METHODS engine_fields_privileged FOR TESTING.
     METHODS delete_authorized   FOR TESTING.
     METHODS resume_unauthorized FOR TESTING.
     METHODS resume_authorized   FOR TESTING.
@@ -142,32 +144,75 @@ CLASS ltc_processed_object IMPLEMENTATION.
                                              msg = 'Privileged create must succeed without authorization' ).
   ENDMETHOD.
 
-  METHOD update_unauthorized.
+  METHOD trigger_event_unauthorized.
     DATA(uuid) = _create_privileged( c_allowed ).
     lcl_auth=>restrict( i_object = 'ZPRC_PROC' i_field = 'ZPRCNAME' i_value = c_allowed i_activity = '03' ).
 
     MODIFY ENTITIES OF zr_prc_processedobjecttp
            ENTITY ProcessedObject
-           UPDATE FIELDS ( MailAddress )
-           WITH VALUE #( ( uuid = uuid MailAddress = 'auth@test.de' ) )
+           EXECUTE triggerChangedEvent FROM VALUE #( ( uuid = uuid ) )
            FAILED DATA(failed).
 
     cl_abap_unit_assert=>assert_not_initial( act = failed-processedobject
-                                             msg = 'Update must fail without ZPRC_PROC 02' ).
+                                             msg = 'Event must fail without ZPRC_PROC 02' ).
   ENDMETHOD.
 
-  METHOD update_authorized.
+  METHOD trigger_event_authorized.
     DATA(uuid) = _create_privileged( c_allowed ).
     lcl_auth=>restrict( i_object = 'ZPRC_PROC' i_field = 'ZPRCNAME' i_value = c_allowed i_activity = '02' ).
 
     MODIFY ENTITIES OF zr_prc_processedobjecttp
            ENTITY ProcessedObject
-           UPDATE FIELDS ( MailAddress )
-           WITH VALUE #( ( uuid = uuid MailAddress = 'auth@test.de' ) )
+           EXECUTE triggerChangedEvent FROM VALUE #( ( uuid = uuid ) )
            FAILED DATA(failed).
 
     cl_abap_unit_assert=>assert_initial( act = failed
-                                         msg = 'Update must succeed with ZPRC_PROC 02' ).
+                                         msg = 'Event must succeed with ZPRC_PROC 02' ).
+  ENDMETHOD.
+
+  METHOD engine_fields_protected.
+    " ZPRC_PROC 02 does not allow to rewrite the state, the input data or the mail address
+    DATA(uuid) = _create_privileged( c_allowed ).
+    lcl_auth=>restrict( i_object = 'ZPRC_PROC' i_field = 'ZPRCNAME' i_value = c_allowed i_activity = '02' ).
+
+    MODIFY ENTITIES OF zr_prc_processedobjecttp
+           ENTITY ProcessedObject
+           UPDATE FIELDS ( State )
+           WITH VALUE #( ( uuid = uuid State = zif_prc_process=>co_finished ) )
+           FAILED DATA(failed)
+           REPORTED DATA(reported).
+    cl_abap_unit_assert=>assert_not_initial( act = failed-processedobject
+                                             msg = 'State must be protected' ).
+    cl_abap_unit_assert=>assert_equals( act = reported-processedobject[ 1 ]-%msg->if_t100_message~t100key-msgno
+                                        exp = '034' ).
+
+    MODIFY ENTITIES OF zr_prc_processedobjecttp
+           ENTITY ProcessedObject
+           UPDATE FIELDS ( MailAddress )
+           WITH VALUE #( ( uuid = uuid MailAddress = 'auth@test.de' ) )
+           FAILED failed.
+    cl_abap_unit_assert=>assert_not_initial( act = failed-processedobject
+                                             msg = 'Mail address must be protected' ).
+
+    MODIFY ENTITIES OF zr_prc_processedobjecttp
+           ENTITY ProcessedObject
+           UPDATE FIELDS ( PayloadJson )
+           WITH VALUE #( ( uuid = uuid PayloadJson = '{}' ) )
+           FAILED failed.
+    cl_abap_unit_assert=>assert_not_initial( act = failed-processedobject
+                                             msg = 'Input data must be protected' ).
+  ENDMETHOD.
+
+  METHOD engine_fields_privileged.
+    DATA(uuid) = _create_privileged( c_allowed ).
+
+    MODIFY ENTITIES OF zr_prc_processedobjecttp PRIVILEGED
+           ENTITY ProcessedObject
+           UPDATE FIELDS ( MailAddress )
+           WITH VALUE #( ( uuid = uuid MailAddress = 'auth@test.de' ) )
+           FAILED DATA(failed).
+    cl_abap_unit_assert=>assert_initial( act = failed
+                                         msg = 'Privileged update must succeed' ).
   ENDMETHOD.
 
   METHOD delete_unauthorized.
@@ -395,6 +440,10 @@ CLASS ltc_run DEFINITION FINAL FOR TESTING
     METHODS update_unauthorized        FOR TESTING.
     METHODS update_authorized          FOR TESTING.
     METHODS trigger_event_unauthorized FOR TESTING.
+    METHODS engine_fields_protected    FOR TESTING.
+    METHODS engine_fields_on_create    FOR TESTING.
+    METHODS engine_fields_privileged   FOR TESTING.
+    METHODS parameters_protected       FOR TESTING.
     METHODS delete_unauthorized        FOR TESTING.
     METHODS delete_authorized          FOR TESTING.
 
@@ -518,6 +567,86 @@ CLASS ltc_run IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_initial( act = failed
                                          msg = 'Update must succeed with ZPRC_RUN 02' ).
+  ENDMETHOD.
+
+  METHOD engine_fields_protected.
+    " ZPRC_RUN 02 does not allow to rewrite the status or the creator
+    DATA(uuid) = _create_privileged( c_allowed ).
+    lcl_auth=>restrict( i_object = 'ZPRC_RUN' i_field = 'ZPRCRUNAPP' i_value = c_allowed i_activity = '02' ).
+
+    MODIFY ENTITIES OF zr_prc_runtp
+           ENTITY Run
+           UPDATE FIELDS ( ExecutionStatus )
+           WITH VALUE #( ( uuid = uuid ExecutionStatus = zif_prc_run=>co_execution_status-finished ) )
+           FAILED DATA(failed)
+           REPORTED DATA(reported).
+    cl_abap_unit_assert=>assert_not_initial( act = failed-run
+                                             msg = 'Status must be protected' ).
+    cl_abap_unit_assert=>assert_equals( act = reported-run[ 1 ]-%msg->if_t100_message~t100key-msgno
+                                        exp = '034' ).
+
+    MODIFY ENTITIES OF zr_prc_runtp
+           ENTITY Run
+           UPDATE FIELDS ( CreatedBy )
+           WITH VALUE #( ( uuid = uuid CreatedBy = 'SOMEBODY' ) )
+           FAILED failed.
+    cl_abap_unit_assert=>assert_not_initial( act = failed-run
+                                             msg = 'Creator must be protected' ).
+  ENDMETHOD.
+
+  METHOD engine_fields_on_create.
+    " ZPRC_RUN 01 does not allow to create a run in the name of somebody else
+    lcl_auth=>restrict( i_object = 'ZPRC_RUN' i_field = 'ZPRCRUNAPP' i_value = c_allowed i_activity = '01' ).
+
+    MODIFY ENTITIES OF zr_prc_runtp
+           ENTITY Run
+           CREATE FIELDS ( ApplicationName CreatedBy )
+           WITH VALUE #( ( %cid = 'CID' ApplicationName = c_allowed CreatedBy = 'SOMEBODY' ) )
+           FAILED DATA(failed)
+           REPORTED DATA(reported).
+    cl_abap_unit_assert=>assert_not_initial( act = failed-run
+                                             msg = 'Creator must be protected' ).
+    cl_abap_unit_assert=>assert_equals( act = reported-run[ 1 ]-%msg->if_t100_message~t100key-msgno
+                                        exp = '034' ).
+  ENDMETHOD.
+
+  METHOD engine_fields_privileged.
+    " The run job writes them in privileged mode
+    MODIFY ENTITIES OF zr_prc_runtp PRIVILEGED
+           ENTITY Run
+           CREATE FIELDS ( ApplicationName CreatedBy )
+           WITH VALUE #( ( %cid = 'CID' ApplicationName = c_allowed CreatedBy = sy-uname ) )
+           CREATE BY \_Parameter FIELDS ( ParameterName )
+           WITH VALUE #( ( %cid_ref = 'CID' %target = VALUE #( ( %cid = 'PAR' ParameterName = 'S_ID' ) ) ) )
+           MAPPED DATA(mapped)
+           FAILED DATA(failed).
+    cl_abap_unit_assert=>assert_initial( act = failed
+                                         msg = 'Privileged create must succeed' ).
+
+    MODIFY ENTITIES OF zr_prc_runtp PRIVILEGED
+           ENTITY Run
+           UPDATE FIELDS ( ExecutionStatus )
+           WITH VALUE #( ( uuid            = mapped-run[ 1 ]-uuid
+                           ExecutionStatus = zif_prc_run=>co_execution_status-finished ) )
+           FAILED failed.
+    cl_abap_unit_assert=>assert_initial( act = failed
+                                         msg = 'Privileged update must succeed' ).
+  ENDMETHOD.
+
+  METHOD parameters_protected.
+    DATA(uuid) = _create_privileged( c_allowed ).
+    lcl_auth=>restrict( i_object = 'ZPRC_RUN' i_field = 'ZPRCRUNAPP' i_value = c_allowed i_activity = '02' ).
+
+    MODIFY ENTITIES OF zr_prc_runtp
+           ENTITY Run
+           CREATE BY \_Parameter FIELDS ( ParameterName )
+           WITH VALUE #( ( uuid = uuid %target = VALUE #( ( %cid = 'PAR' ParameterName = 'S_ID' ) ) ) )
+           FAILED DATA(failed)
+           REPORTED DATA(reported).
+    cl_abap_unit_assert=>assert_not_initial( act = failed-runparameter
+                                             msg = 'Parameters must be protected' ).
+    cl_abap_unit_assert=>assert_equals( act = reported-runparameter[ 1 ]-%msg->if_t100_message~t100key-msgno
+                                        exp = '034' ).
   ENDMETHOD.
 
   METHOD trigger_event_unauthorized.
