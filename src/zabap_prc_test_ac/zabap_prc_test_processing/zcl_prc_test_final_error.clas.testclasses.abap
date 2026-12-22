@@ -52,10 +52,11 @@ CLASS lcl_objects IMPLEMENTATION.
       INTO @DATA(object).
     cl_abap_unit_assert=>assert_subrc( msg = |Object { i_id } exists| ).
 
-    SELECT SINGLE * FROM zprc_proc_msg
+    SELECT SINGLE msgty, msgid, msgno
+      FROM zprc_proc_msg
       WHERE processed_step_uuid = @object-latest_step_uuid
         AND is_header           = @abap_true
-      INTO @r_result-header.
+      INTO CORRESPONDING FIELDS OF @r_result-header.
 
     SELECT SINGLE @abap_true FROM zprc_test_bgpf
       WHERE id = @zcl_prc_test_final_proc=>co_marker_id
