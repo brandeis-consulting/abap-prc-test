@@ -8,6 +8,7 @@ CLASS ltc_events DEFINITION FINAL
   PRIVATE SECTION.
     TYPES: BEGIN OF ty_events,
              object_processed TYPE string_table,
+             run_progressed   TYPE string_table,
              run_changed      TYPE string_table,
            END OF ty_events.
 
@@ -32,6 +33,7 @@ CLASS ltc_events DEFINITION FINAL
     METHODS unprocessed_raises_none   FOR TESTING.
     METHODS object_event_once         FOR TESTING.
     METHODS run_event_once            FOR TESTING.
+    METHODS run_update_raises_changed FOR TESTING.
 ENDCLASS.
 
 
@@ -41,6 +43,7 @@ CLASS ltc_events IMPLEMENTATION.
     TRY.
         go_environment = cl_rap_event_test_environment=>create(
             VALUE #( ( entity_name = 'ZR_PRC_PROCESSEDOBJECTTP' event_name = 'ZZ_OBJECTPROCESSEDTRANSITION' )
+                     ( entity_name = 'ZR_PRC_RUNTP'             event_name = 'ZZ_RUNPROGRESSED' )
                      ( entity_name = 'ZR_PRC_RUNTP'             event_name = 'ZZ_RUNCHANGED' ) ) ).
       CATCH cx_root.
         " extension ZABAP_PRC_EVENTS_SE_2025 not installed (CX_RAP_EVENT_DOUBLE_FAILURE,
@@ -79,10 +82,10 @@ CLASS ltc_events IMPLEMENTATION.
 
     fixture->run( ).
 
-    " Object event per step, run event per object
+    " Object event per step, progress of the run per object, the run itself is unchanged
     cl_abap_unit_assert=>assert_equals( act = raised_events( ) exp = VALUE ty_events(
         object_processed = VALUE #( ( `O1` ) ( `O1` ) ( `O1` ) )
-        run_changed      = VALUE #( ( `R1` ) ) ) ).
+        run_progressed   = VALUE #( ( `R1` ) ) ) ).
   ENDMETHOD.
 
 
@@ -94,7 +97,7 @@ CLASS ltc_events IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals( act = raised_events( ) exp = VALUE ty_events(
         object_processed = VALUE #( ( `O1` ) )
-        run_changed      = VALUE #( ( `R1` ) ) ) ).
+        run_progressed   = VALUE #( ( `R1` ) ) ) ).
   ENDMETHOD.
 
 
@@ -133,8 +136,26 @@ CLASS ltc_events IMPLEMENTATION.
     trigger_run_event( `R1` ).
     COMMIT ENTITIES.
 
-    cl_abap_unit_assert=>assert_equals( act = raised_events( )-run_changed exp = VALUE string_table( ( `R1` ) )
+    cl_abap_unit_assert=>assert_equals( act = raised_events( )-run_progressed exp = VALUE string_table( ( `R1` ) )
                                         msg = 'One event - nothing of the rolled-back LUW' ).
+  ENDMETHOD.
+
+
+  METHOD run_update_raises_changed.
+    fixture->insert_given( VALUE #(
+        objects = VALUE #( ( ref = 'O1' state = 'START' step_total = 3 run = 'R1' ) ) ) ).
+
+    MODIFY ENTITIES OF zr_prc_runtp PRIVILEGED
+           ENTITY Run
+           UPDATE FIELDS ( ExecutionStatus )
+           WITH VALUE #( ( %key-uuid       = fixture->uuid( `R1` )
+                           ExecutionStatus = zif_prc_run=>co_execution_status-finished ) )
+           FAILED DATA(failed).
+    cl_abap_unit_assert=>assert_initial( act = failed msg = 'Run changed' ).
+    COMMIT ENTITIES.
+
+    cl_abap_unit_assert=>assert_equals( act = raised_events( )
+                                        exp = VALUE ty_events( run_changed = VALUE #( ( `R1` ) ) ) ).
   ENDMETHOD.
 
 
@@ -158,6 +179,7 @@ CLASS ltc_events IMPLEMENTATION.
 
   METHOD raised_events.
     r_events = VALUE #( object_processed = raised( i_entity = 'ZR_PRC_PROCESSEDOBJECTTP' i_event = 'ZZ_OBJECTPROCESSEDTRANSITION' )
+                        run_progressed   = raised( i_entity = 'ZR_PRC_RUNTP'             i_event = 'ZZ_RUNPROGRESSED' )
                         run_changed      = raised( i_entity = 'ZR_PRC_RUNTP'             i_event = 'ZZ_RUNCHANGED' ) ).
   ENDMETHOD.
 

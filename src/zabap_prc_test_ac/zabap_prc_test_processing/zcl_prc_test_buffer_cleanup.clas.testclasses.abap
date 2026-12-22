@@ -68,7 +68,7 @@ CLASS ltc_after_rollback IMPLEMENTATION.
     TRY.
         go_environment = cl_rap_event_test_environment=>create(
             VALUE #( ( entity_name = 'ZR_PRC_PROCESSEDOBJECTTP' event_name = 'ZZ_OBJECTPROCESSEDTRANSITION' )
-                     ( entity_name = 'ZR_PRC_RUNTP'             event_name = 'ZZ_RUNCHANGED' )
+                     ( entity_name = 'ZR_PRC_RUNTP'             event_name = 'ZZ_RUNPROGRESSED' )
                      ( entity_name = 'ZR_PRC_MESSAGETP'         event_name = 'ZZ_MESSAGECHANGED' ) ) ).
       CATCH cx_root.
         " extension ZABAP_PRC_EVENTS_SE_2025 not installed (CX_RAP_EVENT_DOUBLE_FAILURE,
@@ -154,7 +154,7 @@ CLASS ltc_after_rollback IMPLEMENTATION.
     COMMIT ENTITIES.
 
     cl_abap_unit_assert=>assert_equals(
-        act = raised( i_entity = 'ZR_PRC_RUNTP' i_event = 'ZZ_RUNCHANGED' )
+        act = raised( i_entity = 'ZR_PRC_RUNTP' i_event = 'ZZ_RUNPROGRESSED' )
         exp = VALUE string_table( ( `R2` ) )
         msg = 'Only the run of the saved LUW raises its event' ).
   ENDMETHOD.
