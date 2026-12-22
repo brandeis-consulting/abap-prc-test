@@ -126,13 +126,11 @@ CLASS ltc_create IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = object-StepCounter exp = 1 ).
     cl_abap_unit_assert=>assert_initial( act = object-RetryCount msg = 'No retry' ).
 
-    " As the app reads it: additional messages of the object
-    SELECT \_AdditionalMessages-MessageNumber,
-           \_AdditionalMessages-MessageSeverity,
-           \_AdditionalMessages-MessageVariable1,
-           \_AdditionalMessages-ProcessedStepUUID
-      FROM zr_prc_processedobjecttp WITH PRIVILEGED ACCESS
-      WHERE UUID = @object-UUID
+    " The additional messages of the object, with the condition of _AdditionalMessages
+    SELECT MessageNumber, MessageSeverity, MessageVariable1, ProcessedStepUUID
+      FROM zr_prc_processedmessagetp WITH PRIVILEGED ACCESS
+      WHERE ProcessedObjectUUID = @object-UUID
+        AND IsHeader            = ''
       INTO TABLE @DATA(messages).
     cl_abap_unit_assert=>assert_equals( act = lines( messages ) exp = 1 msg = 'One warning per object' ).
     cl_abap_unit_assert=>assert_equals( act = messages[ 1 ]-MessageNumber exp = '033' ).

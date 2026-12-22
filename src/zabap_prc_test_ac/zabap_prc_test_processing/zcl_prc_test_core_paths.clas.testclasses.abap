@@ -511,9 +511,9 @@ CLASS ltc_error_branches IMPLEMENTATION.
     COMMIT ENTITIES.
     cl_abap_unit_assert=>assert_subrc( msg = 'Saved' ).
 
-    SELECT SINGLE msgno, msgty, is_header FROM zprc_proc_msg
+    SELECT msgno, msgty, is_header FROM zprc_proc_msg
       WHERE processed_object_uuid = @uuid
-      INTO @DATA(warning).
+      INTO TABLE @DATA(warnings).
     SELECT COUNT(*) FROM zprc_proc_object
       WHERE uuid = @uuid_name
       INTO @DATA(objects_with_name).
@@ -521,9 +521,10 @@ CLASS ltc_error_branches IMPLEMENTATION.
       WHERE processed_object_uuid = @uuid_name AND msgno = '033'
       INTO @DATA(warnings_with_name).
     zcl_prc_test_proc_fixture=>delete_own_data( ).
-    cl_abap_unit_assert=>assert_equals( act = warning-msgno exp = '033' ).
-    cl_abap_unit_assert=>assert_equals( act = warning-msgty exp = 'W' ).
-    cl_abap_unit_assert=>assert_initial( act = warning-is_header msg = 'No header' ).
+    cl_abap_unit_assert=>assert_equals( act = lines( warnings ) exp = 1 msg = 'One warning per object' ).
+    cl_abap_unit_assert=>assert_equals( act = warnings[ 1 ]-msgno exp = '033' ).
+    cl_abap_unit_assert=>assert_equals( act = warnings[ 1 ]-msgty exp = 'W' ).
+    cl_abap_unit_assert=>assert_initial( act = warnings[ 1 ]-is_header msg = 'No header' ).
     cl_abap_unit_assert=>assert_equals( act = objects_with_name exp = 1 msg = 'Object with a name saved' ).
     cl_abap_unit_assert=>assert_equals( act = warnings_with_name exp = 0 msg = 'No warning with a name' ).
   ENDMETHOD.

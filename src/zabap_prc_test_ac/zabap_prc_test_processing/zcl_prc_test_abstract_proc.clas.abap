@@ -13,7 +13,7 @@ ENDCLASS.
 CLASS zcl_prc_test_abstract_proc IMPLEMENTATION.
 
   METHOD zif_prc_process~get_process_name.
-    r_process_name = 'PRC Test Abstract'.
+    r_process_name = 'TEST_ABSTRACT'.
   ENDMETHOD.
 
   METHOD zif_prc_process~get_transitions.
