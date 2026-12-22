@@ -115,11 +115,15 @@ CLASS ltc_run_app DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION LONG
     METHODS teardown.
     METHODS template_accepted    FOR TESTING.
     METHODS job_runs_via_run_app FOR TESTING.
+    METHODS empty_run_says_so    FOR TESTING.
 
     METHODS initiate IMPORTING i_ids             TYPE string_table
                      EXPORTING e_failed          TYPE ty_failed
                                e_reported        TYPE ty_reported
                      RETURNING VALUE(r_run_uuid) TYPE sysuuid_x16.
+    "! Starts the job for the IDs and waits until its run has ended
+    METHODS run_job IMPORTING i_ids             TYPE string_table
+                    RETURNING VALUE(r_run_uuid) TYPE sysuuid_x16.
     METHODS messages IMPORTING i_reported    TYPE ty_reported
                      RETURNING VALUE(r_text) TYPE string.
     "! Texts of the application logs assigned to the job of the run, once the job has ended
@@ -219,11 +223,11 @@ CLASS ltc_run_app IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD job_runs_via_run_app.
+  METHOD run_job.
     DATA failed   TYPE ty_failed.
     DATA reported TYPE ty_reported.
 
-    DATA(run_uuid) = initiate( EXPORTING i_ids      = VALUE #( ( `NACRUN4` ) )
+    r_run_uuid = initiate( EXPORTING i_ids          = i_ids
                                IMPORTING e_failed   = failed
                                          e_reported = reported ).
     cl_abap_unit_assert=>assert_initial( act = failed
@@ -242,7 +246,7 @@ CLASS ltc_run_app IMPLEMENTATION.
     " The job runs asynchronously: wait for the run to finish
     DATA status TYPE zprc_run-execution_status.
     DO co_timeout TIMES.
-      SELECT SINGLE execution_status FROM zprc_run WHERE uuid = @run_uuid INTO @status BYPASSING BUFFER.
+      SELECT SINGLE execution_status FROM zprc_run WHERE uuid = @r_run_uuid INTO @status BYPASSING BUFFER.
       IF status = zif_prc_run=>co_execution_status-finished OR status = zif_prc_run=>co_execution_status-aborted.
         EXIT.
       ENDIF.
@@ -251,6 +255,20 @@ CLASS ltc_run_app IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals( act = status exp = zif_prc_run=>co_execution_status-finished
                                         msg = |Run of the scheduled job not finished within { co_timeout } s| ).
+  ENDMETHOD.
+
+
+  METHOD empty_run_says_so.
+    " Nothing selected, nothing to do
+    MESSAGE ID 'ZPRC_RUN' TYPE 'S' NUMBER '016' INTO DATA(expected).
+    DATA(texts) = job_log_texts( run_job( VALUE #( ) ) ).
+    cl_abap_unit_assert=>assert_true( act = xsdbool( line_exists( texts[ table_line = expected ] ) )
+                                      msg = |Job log of an empty run without a message ({ lines( texts ) } items)| ).
+  ENDMETHOD.
+
+
+  METHOD job_runs_via_run_app.
+    DATA(run_uuid) = run_job( VALUE #( ( `NACRUN4` ) ) ).
     cl_abap_unit_assert=>assert_equals( act = lcl_data=>read_state( `NACRUN4` ) exp = zif_prc_process=>co_finished
                                         msg = 'Object processed by the job' ).
 

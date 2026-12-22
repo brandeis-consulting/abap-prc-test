@@ -10,6 +10,7 @@ CLASS ltc_cleanup DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION MEDI
     METHODS teardown.
 
     METHODS objects_without_run    FOR TESTING.
+    METHODS objects_of_missing_run FOR TESTING.
     METHODS complete_old_run       FOR TESTING.
     METHODS run_with_error_kept    FOR TESTING.
     METHODS late_change_keeps_run  FOR TESTING.
@@ -114,6 +115,32 @@ CLASS ltc_cleanup IMPLEMENTATION.
     DATA(result) = cleanup( ).
 
     cl_abap_unit_assert=>assert_equals( act = result-objects exp = 1 ).
+    cl_abap_unit_assert=>assert_false( act = exists( `OLD` ) msg = 'Finished and old: deleted' ).
+    cl_abap_unit_assert=>assert_true( act = exists( `NEW` ) msg = 'Finished, but recent: kept' ).
+    cl_abap_unit_assert=>assert_true( act = exists( `ERR` ) msg = 'Errors are kept' ).
+    SELECT COUNT(*) FROM zprc_proc_step WHERE processed_object_uuid = @old_uuid INTO @DATA(steps).
+    SELECT COUNT(*) FROM zprc_proc_msg  WHERE processed_object_uuid = @old_uuid INTO @DATA(messages).
+    cl_abap_unit_assert=>assert_equals( act = steps + messages exp = 0 msg = 'Steps and messages deleted with the object' ).
+  ENDMETHOD.
+
+
+  METHOD objects_of_missing_run.
+    " The run was deleted without its objects: same rules as for objects without a run
+    given( i_finished = VALUE #( ( `OLD` ) ( `NEW` ) )
+           i_failed   = VALUE #( ( `ERR` ) ) ).
+    age( i_ref = `OLD` i_at = mv_old ).
+    age( i_ref = `NEW` i_at = mv_recent ).
+    age( i_ref = `ERR` i_at = mv_old ).
+    DATA(run) = run( i_job_end = mv_old i_objects = VALUE #( ( `OLD` ) ( `NEW` ) ( `ERR` ) ) ).
+    DELETE FROM zprc_run WHERE uuid = @run.
+    COMMIT WORK.
+    DATA(old_uuid) = fixture->uuid( `OLD` ).
+
+    cl_abap_unit_assert=>assert_equals( act = cleanup( i_simulate = abap_true )-objects exp = 1 msg = 'Counted' ).
+    DATA(result) = cleanup( ).
+
+    cl_abap_unit_assert=>assert_equals( act = result-objects exp = 1 ).
+    cl_abap_unit_assert=>assert_equals( act = result-runs exp = 0 ).
     cl_abap_unit_assert=>assert_false( act = exists( `OLD` ) msg = 'Finished and old: deleted' ).
     cl_abap_unit_assert=>assert_true( act = exists( `NEW` ) msg = 'Finished, but recent: kept' ).
     cl_abap_unit_assert=>assert_true( act = exists( `ERR` ) msg = 'Errors are kept' ).

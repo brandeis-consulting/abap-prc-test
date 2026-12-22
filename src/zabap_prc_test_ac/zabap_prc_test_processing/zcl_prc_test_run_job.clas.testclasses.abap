@@ -48,6 +48,44 @@ CLASS lcl_test_job IMPLEMENTATION.
 ENDCLASS.
 
 
+"! Test job with a process class that cannot be loaded
+CLASS lcl_broken_job DEFINITION FINAL INHERITING FROM zcl_prc_run_job FOR TESTING.
+  PUBLIC SECTION.
+    CONSTANTS co_class TYPE zprc_process_impl_class VALUE 'ZCL_PRC_DOES_NOT_EXIST'.
+    DATA selected TYPE abap_bool READ-ONLY.
+    METHODS if_apj_dt_exec_object~get_parameters REDEFINITION.
+  PROTECTED SECTION.
+    METHODS select               REDEFINITION.
+    METHODS get_process          REDEFINITION.
+    METHODS get_application_name REDEFINITION.
+    METHODS notify_on_completion REDEFINITION.
+ENDCLASS.
+
+CLASS lcl_broken_job IMPLEMENTATION.
+  METHOD if_apj_dt_exec_object~get_parameters.
+    CLEAR: et_parameter_def, et_parameter_val.
+  ENDMETHOD.
+
+  METHOD select.
+    selected = abap_true.
+    r_objects = VALUE #( ( id = 'BROKENJOB' ) ).
+  ENDMETHOD.
+
+  METHOD get_process.
+    r_process = VALUE #( name          = zcl_prc_test_proc_fixture=>co_process_name
+                         factory_class = co_class ).
+  ENDMETHOD.
+
+  METHOD get_application_name.
+    r_application_name = zcl_prc_test_proc_fixture=>co_application_name.
+  ENDMETHOD.
+
+  METHOD notify_on_completion.
+    r_notify = abap_false.
+  ENDMETHOD.
+ENDCLASS.
+
+
 "! The framework part of a run job: run, total number, objects, processing, abort.
 CLASS ltc_run_job DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION MEDIUM.
@@ -58,6 +96,7 @@ CLASS ltc_run_job DEFINITION FINAL
     METHODS creates_run_and_processes FOR TESTING.
     METHODS unknown_parameter_aborts  FOR TESTING.
     METHODS abort_marks_run           FOR TESTING.
+    METHODS unusable_class_aborts     FOR TESTING.
 ENDCLASS.
 
 
@@ -75,6 +114,8 @@ CLASS ltc_run_job IMPLEMENTATION.
     DELETE FROM zprc_run_params
       WHERE job_uuid IN ( SELECT uuid FROM zprc_run WHERE msgv1 = @lcl_test_job=>co_token ).
     DELETE FROM zprc_run WHERE msgv1 = @lcl_test_job=>co_token.
+    DELETE FROM zprc_run WHERE msgv1 = @lcl_broken_job=>co_class
+                           AND app_name = @zcl_prc_test_proc_fixture=>co_application_name.
     COMMIT WORK.
   ENDMETHOD.
 
@@ -148,6 +189,27 @@ CLASS ltc_run_job IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = run-MessageNumber exp = '008' ).
     cl_abap_unit_assert=>assert_not_initial( act = run-MessageText msg = 'Text for search/fallback' ).
     cl_abap_unit_assert=>assert_initial( act = run-TotalNumber msg = 'Nothing after the abort was saved' ).
+  ENDMETHOD.
+
+
+  METHOD unusable_class_aborts.
+    " The reason is at the run and in the job, not once per object
+    DATA(job) = NEW lcl_broken_job( ).
+    TRY.
+        job->if_apj_rt_exec_object~execute( VALUE #( ) ).
+        cl_abap_unit_assert=>fail( msg = 'Job must be aborted' ).
+      CATCH cx_apj_rt_content INTO DATA(abort).
+        cl_abap_unit_assert=>assert_equals( act = abort->if_t100_message~t100key-msgno exp = '021'
+                                            msg = 'Process class cannot be loaded' ).
+    ENDTRY.
+    cl_abap_unit_assert=>assert_false( act = job->selected msg = 'Aborted before the selection' ).
+
+    SELECT COUNT(*) FROM zprc_run
+      WHERE msgv1            = @lcl_broken_job=>co_class
+        AND app_name         = @zcl_prc_test_proc_fixture=>co_application_name
+        AND execution_status = @zif_prc_run=>co_execution_status-aborted
+      INTO @DATA(runs).
+    cl_abap_unit_assert=>assert_equals( act = runs exp = 1 msg = 'Aborted run with the reason' ).
   ENDMETHOD.
 
 ENDCLASS.
@@ -257,6 +319,8 @@ CLASS ltc_initiate_run DEFINITION FINAL
     METHODS unknown_template_rejected   FOR TESTING.
     METHODS unknown_parameter_rejected  FOR TESTING.
     METHODS maps_new_run_to_cid         FOR TESTING.
+    METHODS unknown_operator_rejected   FOR TESTING.
+    METHODS initiator_passes_operators  FOR TESTING.
     METHODS initiator_reports_rejection FOR TESTING.
 
     "! initiateRun with %cid INIT, not committed; fills failed/reported/mapped
@@ -354,13 +418,57 @@ CLASS ltc_initiate_run IMPLEMENTATION.
     " The caller can address the new run (still in the transactional buffer)
     READ ENTITIES OF zr_prc_runtp
          ENTITY Run
-         FIELDS ( JobName ExecutionStatus )
+         FIELDS ( JobName ExecutionStatus CreatedBy )
          WITH VALUE #( ( uuid = run_uuid ) )
          RESULT DATA(runs).
     cl_abap_unit_assert=>assert_equals( act = lines( runs ) exp = 1 msg = 'New run readable' ).
     cl_abap_unit_assert=>assert_equals( act = runs[ 1 ]-JobName exp = co_job_name ).
     cl_abap_unit_assert=>assert_equals( act = runs[ 1 ]-ExecutionStatus exp = zif_prc_run=>co_execution_status-planned ).
+    cl_abap_unit_assert=>assert_equals( act = runs[ 1 ]-CreatedBy exp = sy-uname
+                                        msg = 'Known before the job runs: receiver of the run mail' ).
     " teardown: ROLLBACK ENTITIES - the job is never scheduled
+  ENDMETHOD.
+
+
+  METHOD unknown_operator_rejected.
+    MODIFY ENTITIES OF zr_prc_runtp
+           ENTITY Run
+           EXECUTE initiateRun
+           FROM VALUE #( ( %cid   = 'INIT'
+                           %param = VALUE #(
+                               applicationName    = zcl_prc_test_proc_fixture=>co_application_name
+                               jobName            = co_job_name
+                               jobTemplateName    = co_core_template
+                               selectOptionString = `[{"NAME":"S_ID","T_VALUE":[{"SIGN":"I","OPTION":"Any","LOW":"X"}]}]` ) ) )
+           FAILED failed
+           REPORTED reported
+           MAPPED mapped.
+    " Operator &1 of select option &2 is not supported
+    assert_rejected( '017' ).
+  ENDMETHOD.
+
+
+  METHOD initiator_passes_operators.
+    " The operator of the app reaches the check uncut
+    DATA messages TYPE zcl_prc_run_initiator=>tt_messages.
+    DATA(run_uuid) = zcl_prc_run_initiator=>get_instance( )->schedule_run(
+      EXPORTING i_selection_json    = `[{"NAME":"S_ID","T_VALUE":[{"SIGN":"I","OPTION":"Any","LOW":"X"}]}]`
+                i_parameters        = VALUE #( )
+                i_application_name  = zcl_prc_test_proc_fixture=>co_application_name
+                i_job_name          = CONV #( co_job_name )
+                i_job_template_name = co_core_template
+      IMPORTING e_messages          = messages ).
+
+    cl_abap_unit_assert=>assert_initial( act = run_uuid msg = 'No run for a rejected request' ).
+    DATA(found) = abap_false.
+    LOOP AT messages INTO DATA(message).
+      IF message IS INSTANCE OF if_t100_message
+         AND CAST if_t100_message( message )->t100key-msgno = '017'
+         AND message->if_message~get_text( ) CS 'Any'.
+        found = abap_true.
+      ENDIF.
+    ENDLOOP.
+    cl_abap_unit_assert=>assert_true( act = found msg = 'The message names the operator Any' ).
   ENDMETHOD.
 
 

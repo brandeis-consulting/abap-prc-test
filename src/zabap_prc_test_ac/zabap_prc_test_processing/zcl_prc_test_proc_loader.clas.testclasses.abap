@@ -48,7 +48,12 @@ CLASS ltc_loader IMPLEMENTATION.
 
   METHOD class_not_released.
     " Standard ABAP without release contract C1: reported, no exception
-    assert_not_loaded( 'CL_GUI_FRONTEND_SERVICES' ).
+    DATA error TYPE symsg.
+    DATA(process) = zcl_prc_process_loader=>get_process( EXPORTING i_class_name = 'CL_GUI_FRONTEND_SERVICES'
+                                                         IMPORTING e_error      = error ).
+    cl_abap_unit_assert=>assert_not_bound( process ).
+    cl_abap_unit_assert=>assert_equals( act = error-msgno exp = '035' msg = 'The message names the missing release' ).
+    cl_abap_unit_assert=>assert_equals( act = error-msgv1 exp = 'CL_GUI_FRONTEND_SERVICES' ).
   ENDMETHOD.
 
 
