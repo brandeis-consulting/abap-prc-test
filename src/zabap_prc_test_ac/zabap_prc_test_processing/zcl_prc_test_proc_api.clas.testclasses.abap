@@ -11,6 +11,7 @@ CLASS ltc_create DEFINITION FINAL
     METHODS create_does_not_commit      FOR TESTING.
     METHODS create_and_process_commits  FOR TESTING.
     METHODS class_of_other_process      FOR TESTING.
+    METHODS class_without_name          FOR TESTING.
     METHODS broken_class_is_created     FOR TESTING.
 
     METHODS to_create RETURNING VALUE(r_objects) TYPE zcl_prc_processing_api=>tt_create_processed_objects.
@@ -105,6 +106,39 @@ CLASS ltc_create IMPLEMENTATION.
         AND ExternalProcessedObjectID = @co_external_id
       INTO @DATA(exists).
     cl_abap_unit_assert=>assert_initial( act = exists msg = 'Nothing created' ).
+  ENDMETHOD.
+
+
+  METHOD class_without_name.
+    " The object is processed as usual; the warning is a message of the object, not of a step
+    zcl_prc_processing_api=>get_instance( )->create_and_process(
+        VALUE #( ( processName      = zcl_prc_test_proc_fixture=>co_process_name
+                   factoryClassName = zcl_prc_test_noname_proc=>co_class_name
+                   processedObject  = co_external_id ) ) ).
+
+    SELECT SINGLE UUID, State, RetryCount, MessageSeverity, StepCounter
+      FROM zi_prc_processedobject WITH PRIVILEGED ACCESS
+      WHERE ProcessName               = @zcl_prc_test_proc_fixture=>co_process_name
+        AND ExternalProcessedObjectID = @co_external_id
+      INTO @DATA(object).
+    cl_abap_unit_assert=>assert_equals( act = object-State exp = zif_prc_process=>co_finished ).
+    cl_abap_unit_assert=>assert_equals( act = object-MessageSeverity exp = 'S' msg = 'Header of the step' ).
+    cl_abap_unit_assert=>assert_equals( act = object-StepCounter exp = 1 ).
+    cl_abap_unit_assert=>assert_initial( act = object-RetryCount msg = 'No retry' ).
+
+    " As the app reads it: additional messages of the object
+    SELECT \_AdditionalMessages-MessageNumber,
+           \_AdditionalMessages-MessageSeverity,
+           \_AdditionalMessages-MessageVariable1,
+           \_AdditionalMessages-ProcessedStepUUID
+      FROM zr_prc_processedobjecttp WITH PRIVILEGED ACCESS
+      WHERE UUID = @object-UUID
+      INTO TABLE @DATA(messages).
+    cl_abap_unit_assert=>assert_equals( act = lines( messages ) exp = 1 msg = 'One warning per object' ).
+    cl_abap_unit_assert=>assert_equals( act = messages[ 1 ]-MessageNumber exp = '033' ).
+    cl_abap_unit_assert=>assert_equals( act = messages[ 1 ]-MessageSeverity exp = 'W' ).
+    cl_abap_unit_assert=>assert_equals( act = messages[ 1 ]-MessageVariable1 exp = zcl_prc_test_noname_proc=>co_class_name ).
+    cl_abap_unit_assert=>assert_initial( act = messages[ 1 ]-ProcessedStepUUID msg = 'No step' ).
   ENDMETHOD.
 
 

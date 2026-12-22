@@ -85,8 +85,8 @@ ENDCLASS.
 CLASS lcl_plain_job DEFINITION FINAL INHERITING FROM zcl_prc_run_job FOR TESTING.
   PUBLIC SECTION.
     CONSTANTS co_ids TYPE zif_prc_run=>ty_run_parameter VALUE 'S_ID'.
-    "! Class of another process than the process name of the job
-    DATA mv_other_class TYPE abap_bool.
+    "! Process class instead of the one of the process
+    DATA mv_class TYPE zprc_process_impl_class.
     METHODS if_apj_dt_exec_object~get_parameters REDEFINITION.
   PROTECTED SECTION.
     METHODS select               REDEFINITION.
@@ -111,8 +111,8 @@ CLASS lcl_plain_job IMPLEMENTATION.
 
   METHOD get_process.
     r_process = VALUE #( name          = zcl_prc_test_proc_fixture=>co_process_name
-                         factory_class = COND #( WHEN mv_other_class = abap_true
-                                                 THEN zcl_prc_test_sim_proc=>co_class_name
+                         factory_class = COND #( WHEN mv_class IS NOT INITIAL
+                                                 THEN mv_class
                                                  ELSE zcl_prc_test_proc_fixture=>co_factory ) ).
   ENDMETHOD.
 
@@ -134,6 +134,7 @@ CLASS ltc_continue_run DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION
     METHODS planned_run_is_continued FOR TESTING.
     METHODS unknown_run_aborts       FOR TESTING.
     METHODS other_class_aborts_run   FOR TESTING.
+    METHODS class_without_name_runs  FOR TESTING.
 ENDCLASS.
 
 CLASS ltc_continue_run IMPLEMENTATION.
@@ -185,6 +186,41 @@ CLASS ltc_continue_run IMPLEMENTATION.
     ENDTRY.
   ENDMETHOD.
 
+  METHOD class_without_name_runs.
+    " The class does not return its process name: the run finishes, its object has the warning
+    INSERT zprc_run FROM @( VALUE #( uuid             = mv_run_uuid
+                                     app_name         = zcl_prc_test_proc_fixture=>co_application_name
+                                     execution_status = zif_prc_run=>co_execution_status-planned ) ).
+    COMMIT WORK.
+
+    DATA(job) = NEW lcl_plain_job( ).
+    job->mv_class = zcl_prc_test_noname_proc=>co_class_name.
+    TRY.
+        job->if_apj_rt_exec_object~execute(
+            VALUE #( ( selname = lcl_plain_job=>co_ids kind = 'S' sign = 'I' option = 'EQ' low = 'NONAME1' )
+                     ( selname = zif_prc_run=>co_parameter-p_uuid kind = 'P' low = CONV #( mv_run_uuid ) ) ) ).
+      CATCH cx_root INTO DATA(error).
+        cl_abap_unit_assert=>fail( msg = |Job failed: { error->get_text( ) }| ).
+    ENDTRY.
+
+    SELECT SINGLE ExecutionStatus, NumberOfErrors, NumberOfSuccess, MessageSeverity
+      FROM zr_prc_run WITH PRIVILEGED ACCESS
+      WHERE UUID = @mv_run_uuid
+      INTO @DATA(run).
+    cl_abap_unit_assert=>assert_equals( act = run-ExecutionStatus exp = zif_prc_run=>co_execution_status-finished ).
+    cl_abap_unit_assert=>assert_equals( act = run-NumberOfErrors  exp = 0 msg = 'A warning is no error' ).
+    cl_abap_unit_assert=>assert_equals( act = run-NumberOfSuccess exp = 1 ).
+    cl_abap_unit_assert=>assert_equals( act = run-MessageSeverity exp = 3 msg = 'Worst severity: success' ).
+
+    SELECT COUNT(*) FROM zprc_proc_msg AS message
+      INNER JOIN zprc_proc_object AS object ON object~uuid = message~processed_object_uuid
+      WHERE object~run_uuid = @mv_run_uuid
+        AND message~msgid   = 'ZPRC_PROCESS_MESSAGE'
+        AND message~msgno   = '033'
+      INTO @DATA(warnings).
+    cl_abap_unit_assert=>assert_equals( act = warnings exp = 1 msg = 'One warning per object' ).
+  ENDMETHOD.
+
   METHOD other_class_aborts_run.
     " The class of the job belongs to another process: no object, the reason is at the run
     INSERT zprc_run FROM @( VALUE #( uuid             = mv_run_uuid
@@ -193,7 +229,7 @@ CLASS ltc_continue_run IMPLEMENTATION.
     COMMIT WORK.
 
     DATA(job) = NEW lcl_plain_job( ).
-    job->mv_other_class = abap_true.
+    job->mv_class = zcl_prc_test_sim_proc=>co_class_name.
     TRY.
         job->if_apj_rt_exec_object~execute(
             VALUE #( ( selname = lcl_plain_job=>co_ids kind = 'S' sign = 'I' option = 'EQ' low = 'OTHER1' )
@@ -416,6 +452,7 @@ CLASS ltc_error_branches DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATI
     METHODS loader_without_name      FOR TESTING.
     METHODS create_with_broken_class FOR TESTING.
     METHODS create_with_other_class  FOR TESTING.
+    METHODS create_without_name      FOR TESTING.
 ENDCLASS.
 
 CLASS ltc_error_branches IMPLEMENTATION.
@@ -450,6 +487,31 @@ CLASS ltc_error_branches IMPLEMENTATION.
       ENDIF.
     ENDLOOP.
     cl_abap_unit_assert=>assert_true( act = found msg = 'Process class ... cannot be loaded (021)' ).
+  ENDMETHOD.
+
+  METHOD create_without_name.
+    " The class does not return its process name: not rejected
+    MODIFY ENTITIES OF zr_prc_processedobjecttp PRIVILEGED
+           ENTITY ProcessedObject
+           EXECUTE createProcessedObject
+           FROM VALUE #( ( %cid   = 'C1'
+                           %param = VALUE #( processName      = zcl_prc_test_proc_fixture=>co_process_name
+                                             factoryClassName = zcl_prc_test_noname_proc=>co_class_name
+                                             processedObject  = 'NONAME' ) ) )
+           MAPPED DATA(mapped)
+           FAILED DATA(failed).
+    cl_abap_unit_assert=>assert_initial( act = failed-processedobject msg = 'Not rejected' ).
+    DATA(uuid) = mapped-processedobject[ 1 ]-UUID.
+    COMMIT ENTITIES.
+    cl_abap_unit_assert=>assert_subrc( msg = 'Saved' ).
+
+    SELECT SINGLE msgno, msgty, is_header FROM zprc_proc_msg
+      WHERE processed_object_uuid = @uuid
+      INTO @DATA(warning).
+    zcl_prc_test_proc_fixture=>delete_own_data( ).
+    cl_abap_unit_assert=>assert_equals( act = warning-msgno exp = '033' ).
+    cl_abap_unit_assert=>assert_equals( act = warning-msgty exp = 'W' ).
+    cl_abap_unit_assert=>assert_initial( act = warning-is_header msg = 'No header' ).
   ENDMETHOD.
 
   METHOD create_with_other_class.

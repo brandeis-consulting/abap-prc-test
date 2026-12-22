@@ -10,7 +10,7 @@ CLASS ltc_loader DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION SHORT
     METHODS buffered_per_session      FOR TESTING.
     METHODS process_name_matches      FOR TESTING.
     METHODS other_process_name        FOR TESTING.
-    METHODS no_process_name_constant  FOR TESTING.
+    METHODS no_process_name           FOR TESTING.
     METHODS name_of_unloadable_class  FOR TESTING.
 
     METHODS assert_not_loaded
@@ -82,14 +82,11 @@ CLASS ltc_loader IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD no_process_name_constant.
-    DATA(error) = zcl_prc_process_loader=>check_process_name( i_class_name   = 'ZCL_PRC_TEST_ABSTRACT_PROC'
-                                                              i_process_name = 'TEST_ABSTRACT' ).
-    cl_abap_unit_assert=>assert_equals( act = error
-                                        exp = VALUE symsg( msgty = 'E'
-                                                           msgid = 'ZPRC_PROCESS_MESSAGE'
-                                                           msgno = '033'
-                                                           msgv1 = 'ZCL_PRC_TEST_ABSTRACT_PROC' ) ).
+  METHOD no_process_name.
+    " The class does not implement the optional GET_PROCESS_NAME: nothing to compare
+    cl_abap_unit_assert=>assert_initial( zcl_prc_process_loader=>check_process_name(
+                                             i_class_name   = zcl_prc_test_noname_proc=>co_class_name
+                                             i_process_name = 'ANY_NAME' ) ).
   ENDMETHOD.
 
 

@@ -22,6 +22,11 @@ ENDCLASS.
 
 CLASS zcl_prc_test_syntax_proc IMPLEMENTATION.
 
+  METHOD zif_prc_process~get_process_name.
+    r_process_name = co_process_name.
+  ENDMETHOD.
+
+
   METHOD zif_prc_process~get_transitions.
     " Uses the data element of test case 2
     DATA lv_marker TYPE zprc_test_syntax_process.
