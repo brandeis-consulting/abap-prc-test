@@ -6,6 +6,7 @@ CLASS ltc_loader DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION SHORT
     METHODS unknown_class_reported    FOR TESTING.
     METHODS class_without_interface   FOR TESTING.
     METHODS interface_is_no_class     FOR TESTING.
+    METHODS class_not_released        FOR TESTING.
     METHODS buffered_per_session      FOR TESTING.
     METHODS process_name_matches      FOR TESTING.
     METHODS other_process_name        FOR TESTING.
@@ -42,6 +43,12 @@ CLASS ltc_loader IMPLEMENTATION.
 
   METHOD interface_is_no_class.
     assert_not_loaded( 'ZIF_PRC_PROCESS' ).
+  ENDMETHOD.
+
+
+  METHOD class_not_released.
+    " Standard ABAP without release contract C1: reported, no exception
+    assert_not_loaded( 'CL_GUI_FRONTEND_SERVICES' ).
   ENDMETHOD.
 
 
