@@ -404,10 +404,11 @@ CLASS ltc_message_app IMPLEMENTATION.
         FROM VALUE #( ( %key = group( ) ) )
         REQUEST VALUE #( %action-resumeProcessing = if_abap_behv=>mk-on )
         RESULT DATA(permissions)
-        FAILED DATA(failed) ##NEEDED
+        FAILED DATA(failed)
         REPORTED DATA(reported) ##NEEDED.
-    " Enabled is the initial value
-    r_enabled = xsdbool( permissions-instances[ 1 ]-%action-resumeProcessing IS INITIAL ).
+    cl_abap_unit_assert=>assert_initial( act = failed msg = 'Message group is found' ).
+    " Enabled is the initial value; an instance without any restriction may have no row
+    r_enabled = xsdbool( VALUE #( permissions-instances[ 1 ]-%action-resumeProcessing OPTIONAL ) IS INITIAL ).
   ENDMETHOD.
 
 
