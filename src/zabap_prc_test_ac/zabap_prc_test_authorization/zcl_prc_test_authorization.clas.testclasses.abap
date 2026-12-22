@@ -599,3 +599,98 @@ CLASS ltc_dcl_run IMPLEMENTATION.
                                          msg = 'No run expected without ZPRC_RUN 03' ).
   ENDMETHOD.
 ENDCLASS.
+
+
+"! DCL of the step counter: only objects of authorized processes are counted
+CLASS ltc_dcl_object_aggregate DEFINITION FINAL FOR TESTING
+  DURATION SHORT RISK LEVEL HARMLESS.
+
+  PRIVATE SECTION.
+    CLASS-DATA environment TYPE REF TO if_cds_test_environment.
+
+    CLASS-METHODS class_setup.
+    CLASS-METHODS class_teardown.
+    METHODS setup.
+
+    METHODS only_authorized_process   FOR TESTING.
+    METHODS no_authorization_no_count FOR TESTING.
+
+    METHODS _enable_access_control
+      IMPORTING i_process_name TYPE csequence
+                i_activity     TYPE csequence.
+ENDCLASS.
+
+
+CLASS ltc_dcl_object_aggregate IMPLEMENTATION.
+  METHOD class_setup.
+    " The access control reads the process name over an association
+    environment = cl_cds_test_environment=>create( i_for_entity      = 'ZI_PRC_PROCESSEDOBJECTAGGR'
+                                                   test_associations = 'X' ).
+  ENDMETHOD.
+
+  METHOD class_teardown.
+    environment->destroy( ).
+  ENDMETHOD.
+
+  METHOD setup.
+    environment->clear_doubles( ).
+    environment->get_access_control_double( )->disable_access_control( ).
+
+    DATA lt_object TYPE STANDARD TABLE OF zi_prc_processedobject WITH EMPTY KEY.
+    lt_object = VALUE #( ( UUID = '000000000000000000000000000000A1' ProcessName = 'ZPRC_AUTH_PROC_A' )
+                         ( UUID = '000000000000000000000000000000B1' ProcessName = 'ZPRC_AUTH_PROC_B' ) ).
+    environment->insert_test_data( lt_object ).
+
+    DATA lt_step TYPE STANDARD TABLE OF zr_prc_processedstep WITH EMPTY KEY.
+    lt_step = VALUE #( StartState = 'START'
+                       ( StepUUID            = '00000000000000000000000000000A11'
+                         ProcessedObjectUUID = '000000000000000000000000000000A1'
+                         EndState            = 'CHECKED' )
+                       ( StepUUID            = '00000000000000000000000000000A12'
+                         ProcessedObjectUUID = '000000000000000000000000000000A1'
+                         EndState            = 'FINISHED' )
+                       ( StepUUID            = '00000000000000000000000000000B11'
+                         ProcessedObjectUUID = '000000000000000000000000000000B1'
+                         EndState            = 'FINISHED' ) ).
+    environment->insert_test_data( lt_step ).
+  ENDMETHOD.
+
+  METHOD _enable_access_control.
+    environment->get_access_control_double( )->enable_access_control(
+        cl_cds_test_data=>create_access_control_data(
+            VALUE #( ( object         = 'ZPRC_PROC'
+                       authorizations = VALUE #(
+                           ( VALUE #( ( fieldname   = 'ZPRCNAME'
+                                        fieldvalues = VALUE #( ( lower_value = i_process_name ) ) )
+                                      ( fieldname   = 'ACTVT'
+                                        fieldvalues = VALUE #( ( lower_value = i_activity ) ) ) ) ) ) ) ) ) ).
+  ENDMETHOD.
+
+  METHOD only_authorized_process.
+    _enable_access_control( i_process_name = 'ZPRC_AUTH_PROC_A' i_activity = '03' ).
+
+    " All rows of the CDS test double: the access control is what restricts them
+    SELECT ProcessedObjectUUID, StepCounter FROM zi_prc_processedobjectaggr INTO TABLE @DATA(lt_result). "#EC CI_NOWHERE
+
+    cl_abap_unit_assert=>assert_equals( act = lines( lt_result )
+                                        exp = 1
+                                        msg = 'Only the object of the authorized process expected' ).
+    cl_abap_unit_assert=>assert_equals( act = lt_result[ 1 ]-ProcessedObjectUUID
+                                        exp = CONV sysuuid_x16( '000000000000000000000000000000A1' )
+                                        msg = 'Wrong object' ).
+    cl_abap_unit_assert=>assert_equals( act = lt_result[ 1 ]-StepCounter
+                                        exp = 2
+                                        msg = 'The access control must not change the count' ).
+  ENDMETHOD.
+
+  METHOD no_authorization_no_count.
+    " Delete (06) does not grant display (03)
+    _enable_access_control( i_process_name = 'ZPRC_AUTH_PROC_A' i_activity = '06' ).
+
+    " All rows of the CDS test double: the access control is what restricts them
+    SELECT ProcessedObjectUUID FROM zi_prc_processedobjectaggr INTO TABLE @DATA(lt_result). "#EC CI_NOWHERE
+
+    cl_abap_unit_assert=>assert_initial( act = lt_result
+                                         msg = 'No object expected without ZPRC_PROC 03' ).
+  ENDMETHOD.
+ENDCLASS.
