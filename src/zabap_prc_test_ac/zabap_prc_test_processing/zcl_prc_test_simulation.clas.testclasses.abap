@@ -27,6 +27,10 @@ CLASS lcl_process IMPLEMENTATION.
     CLEAR r_relative_url.
   ENDMETHOD.
 
+  METHOD zif_prc_process~get_process_name.
+    r_process_name = 'PRC Test Double'.
+  ENDMETHOD.
+
   METHOD zif_prc_process~supports_simulation.
     r_result = supported.
   ENDMETHOD.
@@ -40,6 +44,10 @@ CLASS lcl_process_silent DEFINITION FINAL FOR TESTING.
 ENDCLASS.
 
 CLASS lcl_process_silent IMPLEMENTATION.
+  METHOD zif_prc_process~get_process_name.
+    r_process_name = 'PRC Test Silent'.
+  ENDMETHOD.
+
   METHOD zif_prc_process~get_transitions.
     r_transitions = VALUE #( ( start_state = zif_prc_process~co_start end_state = zif_prc_process~co_finished ) ).
   ENDMETHOD.

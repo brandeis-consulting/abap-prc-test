@@ -94,6 +94,10 @@ CLASS lcl_process IMPLEMENTATION.
     transitions = i_transitions.
   ENDMETHOD.
 
+  METHOD zif_prc_process~get_process_name.
+    r_process_name = 'PRC Test Double'.
+  ENDMETHOD.
+
   METHOD zif_prc_process~get_transitions.
     r_transitions = transitions.
   ENDMETHOD.
