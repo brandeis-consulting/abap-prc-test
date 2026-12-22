@@ -223,6 +223,157 @@ CLASS ltc_processed_object IMPLEMENTATION.
 ENDCLASS.
 
 
+"! Processed object BO: an object for a run needs an existing run and ZPRC_RUN 01 for
+"! its application, unless the caller is privileged. Nothing is committed.
+CLASS ltc_object_of_run DEFINITION FINAL FOR TESTING
+  DURATION SHORT RISK LEVEL HARMLESS.
+
+  PRIVATE SECTION.
+    CONSTANTS c_process     TYPE zprc_process_name VALUE 'ZPRC_AUTH_TEST_A'.
+    CONSTANTS c_application TYPE zprc_run_app_name VALUE 'ZPRC_AUTH_APP_A'.
+    CONSTANTS c_factory     TYPE string            VALUE 'ZCL_PRC_TEST_PROC_PROCESS'.
+
+    DATA mapped   TYPE RESPONSE FOR MAPPED EARLY zr_prc_processedobjecttp.
+    DATA failed   TYPE RESPONSE FOR FAILED EARLY zr_prc_processedobjecttp.
+    DATA reported TYPE RESPONSE FOR REPORTED EARLY zr_prc_processedobjecttp.
+
+    METHODS teardown.
+
+    METHODS run_authorized   FOR TESTING.
+    METHODS run_unauthorized FOR TESTING.
+    METHODS run_unknown      FOR TESTING.
+    METHODS run_privileged   FOR TESTING.
+
+    "! Creates a run in privileged mode (transactional buffer only)
+    METHODS _create_run RETURNING VALUE(r_uuid) TYPE sysuuid_x16.
+
+    "! ZPRC_PROC 01 for the process and ZPRC_RUN with the given activity for the application
+    METHODS _restrict IMPORTING i_run_activity TYPE csequence.
+
+    METHODS _create_object IMPORTING i_run_uuid TYPE sysuuid_x16.
+    METHODS _assert_rejected.
+ENDCLASS.
+
+
+CLASS ltc_object_of_run IMPLEMENTATION.
+  METHOD teardown.
+    ROLLBACK ENTITIES.
+    lcl_auth=>reset( ).
+  ENDMETHOD.
+
+  METHOD _create_run.
+    MODIFY ENTITIES OF zr_prc_runtp PRIVILEGED
+           ENTITY Run
+           CREATE FIELDS ( ApplicationName JobName )
+           WITH VALUE #( ( %cid = 'RUN' ApplicationName = c_application JobName = 'AUTH_TEST' ) )
+           MAPPED DATA(mapped_run)
+           FAILED DATA(failed_run).
+
+    cl_abap_unit_assert=>assert_initial( act = failed_run
+                                         msg = 'Privileged create of the run failed' ).
+    r_uuid = mapped_run-run[ 1 ]-uuid.
+  ENDMETHOD.
+
+  METHOD _restrict.
+    DATA(role) = VALUE cl_aunit_auth_check_types_def=>role_auth_objects(
+        ( object         = 'ZPRC_PROC'
+          authorizations = VALUE #( ( VALUE #(
+              ( fieldname = 'ZPRCNAME' fieldvalues = VALUE #( ( lower_value = c_process ) ) )
+              ( fieldname = 'ACTVT'    fieldvalues = VALUE #( ( lower_value = '01' ) ) ) ) ) ) )
+        ( object         = 'ZPRC_RUN'
+          authorizations = VALUE #( ( VALUE #(
+              ( fieldname = 'ZPRCRUNAPP' fieldvalues = VALUE #( ( lower_value = c_application ) ) )
+              ( fieldname = 'ACTVT'      fieldvalues = VALUE #( ( lower_value = i_run_activity ) ) ) ) ) ) ) ).
+
+    TRY.
+        cl_aunit_authority_check=>get_controller( )->restrict_authorizations_to(
+            cl_aunit_authority_check=>create_auth_object_set(
+                VALUE #( ( role_authorizations = role
+                           users               = VALUE #( ( sy-uname ) ) ) ) ) ).
+      CATCH cx_abap_auth_check_exception INTO DATA(error).
+        cl_abap_unit_assert=>fail( msg = |Restricting authorizations failed: { error->get_text( ) }| ).
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD _create_object.
+    MODIFY ENTITIES OF zr_prc_processedobjecttp
+           ENTITY ProcessedObject
+           EXECUTE createProcessedObject
+           FROM VALUE #( ( %cid   = 'CID'
+                           %param = VALUE #( processName      = c_process
+                                             factoryClassName = c_factory
+                                             processedObject  = 'AUTH_TEST'
+                                             runUUID          = i_run_uuid ) ) )
+           MAPPED mapped
+           FAILED failed
+           REPORTED reported.
+  ENDMETHOD.
+
+  METHOD _assert_rejected.
+    cl_abap_unit_assert=>assert_not_initial( act = failed-processedobject
+                                             msg = 'Create must fail for this run' ).
+    cl_abap_unit_assert=>assert_initial( act = mapped-processedobject
+                                         msg = 'No instance expected' ).
+    cl_abap_unit_assert=>assert_equals( act = reported-processedobject[ 1 ]-%msg->if_t100_message~t100key-msgno
+                                        exp = '031'
+                                        msg = 'Message ZPRC_PROCESS_MESSAGE/031 expected' ).
+  ENDMETHOD.
+
+  METHOD run_authorized.
+    " The run is only in the transactional buffer: run and object may be created in one LUW
+    DATA(run_uuid) = _create_run( ).
+    _restrict( '01' ).
+
+    _create_object( run_uuid ).
+
+    cl_abap_unit_assert=>assert_initial( act = failed
+                                         msg = 'Create must succeed with ZPRC_RUN 01' ).
+    cl_abap_unit_assert=>assert_not_initial( act = mapped-processedobject
+                                             msg = 'Instance expected' ).
+  ENDMETHOD.
+
+  METHOD run_unauthorized.
+    DATA(run_uuid) = _create_run( ).
+    " Display (03) is not enough
+    _restrict( '03' ).
+
+    _create_object( run_uuid ).
+
+    _assert_rejected( ).
+  ENDMETHOD.
+
+  METHOD run_unknown.
+    _restrict( '01' ).
+
+    _create_object( xco_cp=>uuid( )->value ).
+
+    _assert_rejected( ).
+  ENDMETHOD.
+
+  METHOD run_privileged.
+    " A privileged caller checks the run itself
+    DATA(run_uuid) = _create_run( ).
+    _restrict( '03' ).
+
+    MODIFY ENTITIES OF zr_prc_processedobjecttp PRIVILEGED
+           ENTITY ProcessedObject
+           EXECUTE createProcessedObject
+           FROM VALUE #( ( %cid   = 'CID'
+                           %param = VALUE #( processName      = c_process
+                                             factoryClassName = c_factory
+                                             processedObject  = 'AUTH_TEST'
+                                             runUUID          = run_uuid ) ) )
+           MAPPED mapped
+           FAILED failed.
+
+    cl_abap_unit_assert=>assert_initial( act = failed
+                                         msg = 'Privileged create must succeed without ZPRC_RUN 01' ).
+    cl_abap_unit_assert=>assert_not_initial( act = mapped-processedobject
+                                             msg = 'Instance expected' ).
+  ENDMETHOD.
+ENDCLASS.
+
+
 "! Run BO: precheck (01) for create and initiateRun, update and
 "! triggerChangedEvent (02), delete (06) and privileged mode. Nothing is committed.
 CLASS ltc_run DEFINITION FINAL FOR TESTING
