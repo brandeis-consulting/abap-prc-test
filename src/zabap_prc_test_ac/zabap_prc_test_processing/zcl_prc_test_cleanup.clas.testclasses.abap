@@ -16,6 +16,10 @@ CLASS ltc_cleanup DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION MEDI
     METHODS late_change_keeps_run  FOR TESTING.
     METHODS running_run_kept       FOR TESTING.
     METHODS simulation_counts_only FOR TESTING.
+    METHODS job_rejects_zero_days  FOR TESTING.
+    METHODS job_rejects_negative   FOR TESTING.
+    METHODS job_accepts_one_day    FOR TESTING.
+    METHODS api_ignores_zero_days  FOR TESTING.
 
     "! Objects processed to FINISHED (with steps and messages), or failed
     METHODS given IMPORTING i_finished TYPE string_table OPTIONAL
@@ -27,6 +31,10 @@ CLASS ltc_cleanup DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION MEDI
                 RETURNING VALUE(r_uuid) TYPE sysuuid_x16.
     METHODS cleanup IMPORTING i_simulate      TYPE abap_bool DEFAULT abap_false
                     RETURNING VALUE(r_result) TYPE zcl_prc_cleanup_job=>ty_result.
+    "! The job with this retention period, restricted to the test process
+    METHODS execute_job IMPORTING i_days         TYPE string
+                        RETURNING VALUE(r_error) TYPE REF TO cx_apj_rt_content.
+    METHODS assert_rejected IMPORTING i_days TYPE string.
     METHODS exists IMPORTING i_ref TYPE string RETURNING VALUE(r_exists) TYPE abap_bool.
     METHODS run_exists IMPORTING i_uuid TYPE sysuuid_x16 RETURNING VALUE(r_exists) TYPE abap_bool.
 ENDCLASS.
@@ -218,6 +226,70 @@ CLASS ltc_cleanup IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = result-objects exp = 2 ).
     cl_abap_unit_assert=>assert_true( act = exists( `OLD` ) msg = 'Simulation deletes nothing' ).
     cl_abap_unit_assert=>assert_true( act = run_exists( run ) ).
+  ENDMETHOD.
+
+
+  METHOD execute_job.
+    TRY.
+        NEW zcl_prc_cleanup_job( )->if_apj_rt_exec_object~execute( VALUE #(
+            ( selname = zcl_prc_cleanup_job=>co_parameter-days
+              kind = 'P' sign = 'I' option = 'EQ' low = i_days )
+            ( selname = zcl_prc_cleanup_job=>co_parameter-process_name
+              kind = 'S' sign = 'I' option = 'EQ' low = zcl_prc_test_proc_fixture=>co_process_name ) ) ).
+      CATCH cx_apj_rt_content INTO r_error.
+        " Checked by the caller
+        RETURN.
+    ENDTRY.
+  ENDMETHOD.
+
+
+  METHOD assert_rejected.
+    given( i_finished = VALUE #( ( `OLD` ) ( `R1` ) ) ).
+    age( i_ref = `OLD` i_at = mv_old ).
+    age( i_ref = `R1`  i_at = mv_old ).
+    DATA(run) = run( i_job_end = mv_old i_objects = VALUE #( ( `R1` ) ) ).
+
+    DATA(error) = execute_job( i_days ).
+
+    cl_abap_unit_assert=>assert_true( act = exists( `OLD` ) msg = 'Object kept' ).
+    cl_abap_unit_assert=>assert_true( act = run_exists( run ) msg = 'Run kept' ).
+    cl_abap_unit_assert=>assert_bound( act = error msg = 'The job ends with an error' ).
+    cl_abap_unit_assert=>assert_equals( act = error->if_t100_message~t100key-msgid exp = 'ZPRC_RUN' ).
+    cl_abap_unit_assert=>assert_equals( act = error->if_t100_message~t100key-msgno exp = '020' ).
+  ENDMETHOD.
+
+
+  METHOD job_rejects_zero_days.
+    assert_rejected( `0` ).
+  ENDMETHOD.
+
+
+  METHOD job_rejects_negative.
+    assert_rejected( `-1` ).
+  ENDMETHOD.
+
+
+  METHOD job_accepts_one_day.
+    given( i_finished = VALUE #( ( `OLD` ) ( `NEW` ) ) ).
+    age( i_ref = `OLD` i_at = mv_old ).
+
+    cl_abap_unit_assert=>assert_not_bound( act = execute_job( `1` ) msg = 'One day is allowed' ).
+
+    cl_abap_unit_assert=>assert_false( act = exists( `OLD` ) msg = 'Older than one day: deleted' ).
+    cl_abap_unit_assert=>assert_true( act = exists( `NEW` ) msg = 'Changed just now: kept' ).
+  ENDMETHOD.
+
+
+  METHOD api_ignores_zero_days.
+    given( i_finished = VALUE #( ( `OLD` ) ) ).
+    age( i_ref = `OLD` i_at = mv_old ).
+
+    DATA(result) = NEW zcl_prc_cleanup_job( )->cleanup(
+        i_days          = 0
+        i_process_names = VALUE #( ( sign = 'I' option = 'EQ' low = zcl_prc_test_proc_fixture=>co_process_name ) ) ).
+
+    cl_abap_unit_assert=>assert_initial( act = result msg = 'Nothing counted' ).
+    cl_abap_unit_assert=>assert_true( act = exists( `OLD` ) msg = 'Nothing deleted' ).
   ENDMETHOD.
 
 ENDCLASS.
