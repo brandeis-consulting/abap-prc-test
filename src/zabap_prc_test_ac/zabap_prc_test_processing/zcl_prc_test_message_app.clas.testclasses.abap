@@ -375,6 +375,39 @@ CLASS ltc_all_errors IMPLEMENTATION.
 ENDCLASS.
 
 
+"! Types of the affected objects as the service sees them. The view reads aggregates, which
+"! have no data element of their own: a timestamp without one reaches the app as a number.
+CLASS ltc_affected_object_types DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    METHODS created_at_is_timestamp FOR TESTING.
+    METHODS created_by_is_user      FOR TESTING.
+ENDCLASS.
+
+
+CLASS ltc_affected_object_types IMPLEMENTATION.
+
+  METHOD created_at_is_timestamp.
+    DATA affected_object TYPE zc_prc_objectformessagetp.
+    cl_abap_unit_assert=>assert_equals(
+        act = cl_abap_typedescr=>describe_by_data( affected_object-StepCreatedAt )->get_relative_name( )
+        exp = 'ABP_CREATION_TSTMPL'
+        msg = 'Data element of Created At' ).
+  ENDMETHOD.
+
+
+  METHOD created_by_is_user.
+    DATA affected_object TYPE zc_prc_objectformessagetp.
+    cl_abap_unit_assert=>assert_equals(
+        act = cl_abap_typedescr=>describe_by_data( affected_object-StepCreatedBy )->get_relative_name( )
+        exp = 'ABP_CREATION_USER'
+        msg = 'Data element of Created By' ).
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 "! Changed event of a message group: the buffer of triggerChangedEvent is cleared by
 "! CLEANUP, so nothing of a rolled-back LUW reaches the next save in the same session
 CLASS ltc_message_event DEFINITION FINAL
