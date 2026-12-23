@@ -158,7 +158,8 @@ CLASS ltc_transitions IMPLEMENTATION.
            INTO TABLE c_given-objects.
     INSERT VALUE #( object = i_ref ref = |{ i_ref }S| seq = 1
                     start_state = zif_prc_process=>co_start end_state = zif_prc_process=>co_start
-                    msgid = 'ZPRC_TEST_PROC' msgno = '001' msgty = i_msgty
+                    " free text: shown as stored in every language
+                    msgid = 'SY' msgno = '499' msgty = i_msgty
                     text = |Header of { i_ref }| severity_code = COND #( WHEN i_msgty = 'E' THEN 1 ELSE 3 ) )
            INTO TABLE c_given-steps.
   ENDMETHOD.
@@ -186,10 +187,15 @@ CLASS ltc_transitions IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = new_state exp = zcl_prc_notification=>co_prepared ).
     zcl_prc_notification=>payload_from_json( EXPORTING i_json = payload IMPORTING e_payload = actual ).
     cl_abap_unit_assert=>assert_equals( act = actual-notification-recipient exp = co_mail ).
-    cl_abap_unit_assert=>assert_char_cp( act = actual-notification-subject exp = '*2 objects*' ).
+    DATA(mail_texts) = NEW zcl_prc_texts( ).
+    cl_abap_unit_assert=>assert_equals(
+        act = actual-notification-subject
+        exp = mail_texts->get( i_text   = zcl_prc_texts=>co_text-error_subject
+                               i_value1 = `2`
+                               i_value2 = |{ zcl_prc_test_proc_fixture=>co_process_name }| ) ).
     cl_abap_unit_assert=>assert_char_cp( act = actual-notification-body_html exp = '*Header of NTF_E1*' ).
     cl_abap_unit_assert=>assert_char_cp( act = actual-notification-body_html exp = '*Header of NTF_E2*' ).
-    cl_abap_unit_assert=>assert_char_cp( act = actual-notification-body_html exp = '*resume all objects of a message*'
+    cl_abap_unit_assert=>assert_char_cp( act = actual-notification-body_html exp = |*{ mail_texts->get( zcl_prc_texts=>co_text-show_messages ) }*|
                                          msg = 'Link to the errors by message' ).
     cl_abap_unit_assert=>assert_false( act = xsdbool( actual-notification-body_html CS 'NTF_OK' )
                                        msg = 'Objects without error are not reported' ).

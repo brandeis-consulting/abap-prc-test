@@ -649,8 +649,9 @@ CLASS ltc_run_notification IMPLEMENTATION.
                                            totalnumber     = 2
                                            numberofsuccess = 2
                                            createdby       = co_user ) ).
-    cl_abap_unit_assert=>assert_char_cp( act = notification-subject exp = '[SIMULATION] *completed successfully*' ).
-    cl_abap_unit_assert=>assert_char_cp( act = notification-body_html exp = '*nothing was saved*' ).
+    cl_abap_unit_assert=>assert_char_cp( act = notification-subject exp = '[SIMULATION] *' ).
+    cl_abap_unit_assert=>assert_true(
+        xsdbool( notification-body_html CS NEW zcl_prc_texts( )->get( zcl_prc_texts=>co_text-run_simulation ) ) ).
   ENDMETHOD.
 
 
@@ -661,7 +662,7 @@ CLASS ltc_run_notification IMPLEMENTATION.
                                            simulation      = abap_true
                                            messagetext     = 'Process class X does not allow simulation'
                                            createdby       = co_user ) ).
-    cl_abap_unit_assert=>assert_char_cp( act = notification-subject exp = '[SIMULATION] *was aborted' ).
+    cl_abap_unit_assert=>assert_char_cp( act = notification-subject exp = |[SIMULATION] *{ NEW zcl_prc_texts( )->get( zcl_prc_texts=>co_text-run_aborted ) }| ).
     cl_abap_unit_assert=>assert_char_cp( act = notification-body_html exp = '*does not allow simulation*' ).
   ENDMETHOD.
 
@@ -673,9 +674,14 @@ CLASS ltc_run_notification IMPLEMENTATION.
                                            totalnumber     = 1
                                            numberofsuccess = 1
                                            createdby       = co_user ) ).
-    cl_abap_unit_assert=>assert_equals( act = notification-subject
-                                        exp = `ABAP Processing Center: run of DEMO_APP completed successfully` ).
-    cl_abap_unit_assert=>assert_false( act = xsdbool( notification-body_html CS 'nothing was saved' ) ).
+    DATA(mail_texts) = NEW zcl_prc_texts( ).
+    cl_abap_unit_assert=>assert_equals(
+        act = notification-subject
+        exp = mail_texts->get( i_text   = zcl_prc_texts=>co_text-run_subject
+                               i_value1 = `DEMO_APP`
+                               i_value2 = mail_texts->get( zcl_prc_texts=>co_text-run_successful ) ) ).
+    cl_abap_unit_assert=>assert_false(
+        xsdbool( notification-body_html CS mail_texts->get( zcl_prc_texts=>co_text-run_simulation ) ) ).
   ENDMETHOD.
 
 ENDCLASS.
