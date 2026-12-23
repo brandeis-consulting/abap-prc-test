@@ -28,13 +28,6 @@ CLASS ltc_base DEFINITION ABSTRACT
 
     METHODS run_prc.
 
-    "! Runs a scenario whose step ends with a short dump. The engine searches the dump
-    "! once, right after the step session has ended; on a busy system it may not be
-    "! readable yet and the step gets the header without the runtime error (019). This
-    "! says nothing about the scenario, so it is repeated with a fresh UUID, three runs
-    "! at most. If no run finds its dump, the assertions of the test fail.
-    METHODS run_prc_until_dump_is_found.
-
     METHODS get_state RETURNING VALUE(r_state) TYPE zif_prc_process=>ty_state.
 
     "! All persisted messages of the processed object (all message classes)
@@ -56,9 +49,6 @@ CLASS ltc_base DEFINITION ABSTRACT
   PRIVATE SECTION.
     METHODS setup.
 
-    "! Every run needs its own UUID
-    METHODS set_new_uuid.
-
     "! Deletes processed objects (incl. steps and messages) of this
     "! scenario from previous runs. Other scenarios are kept.
     METHODS delete_previous_results.
@@ -68,11 +58,6 @@ ENDCLASS.
 CLASS ltc_base IMPLEMENTATION.
 
   METHOD setup.
-    set_new_uuid( ).
-  ENDMETHOD.
-
-
-  METHOD set_new_uuid.
     TRY.
         mv_uuid = cl_system_uuid=>create_uuid_x16_static( ).
       CATCH cx_uuid_error INTO DATA(lx_uuid).
@@ -111,20 +96,6 @@ CLASS ltc_base IMPLEMENTATION.
   METHOD run_prc.
     zcl_prc_test_bapierr_proc=>start( i_uuid     = mv_uuid
                                       i_scenario = get_scenario( ) ).
-  ENDMETHOD.
-
-
-  METHOD run_prc_until_dump_is_found.
-    DO 3 TIMES.
-      IF sy-index > 1.
-        set_new_uuid( ).
-      ENDIF.
-      run_prc( ).
-      DATA(messages) = get_persisted_messages( ).
-      IF NOT line_exists( messages[ msgid = 'ZPRC_PROCESS_MESSAGE' msgno = '019' ] ).
-        RETURN.
-      ENDIF.
-    ENDDO.
   ENDMETHOD.
 
 
@@ -373,7 +344,7 @@ CLASS ltc_call_dump IMPLEMENTATION.
     " lost, the step carries the runtime error and its cause (the text of the
     " MESSAGE X) as header, the short dump, found by the EPP identity of the
     " session, and its error analysis as information
-    run_prc_until_dump_is_found( ).
+    run_prc( ).
     assert_state( zif_prc_process=>co_start ).
     assert_messages( VALUE #( ( msgid = 'ZPRC_PROCESS_MESSAGE' msgno = '013' msgty = 'I' )
                               ( msgid = 'ZPRC_PROCESS_MESSAGE' msgno = '014' msgty = 'I' )
@@ -477,7 +448,7 @@ CLASS ltc_update_dump IMPLEMENTATION.
     " of the BAPI are lost, the step carries the runtime error and its cause (the
     " text of the MESSAGE X) as header, the short dump, found by the EPP identity
     " of the session, and its error analysis as information
-    run_prc_until_dump_is_found( ).
+    run_prc( ).
     assert_state( zif_prc_process=>co_start ).
     assert_messages( VALUE #( ( msgid = 'ZPRC_PROCESS_MESSAGE' msgno = '013' msgty = 'I' )
                               ( msgid = 'ZPRC_PROCESS_MESSAGE' msgno = '014' msgty = 'I' )
