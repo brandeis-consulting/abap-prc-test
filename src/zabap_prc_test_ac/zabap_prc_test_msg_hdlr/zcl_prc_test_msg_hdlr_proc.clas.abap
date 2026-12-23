@@ -14,7 +14,7 @@ CLASS zcl_prc_test_msg_hdlr_proc DEFINITION
   PUBLIC SECTION.
     INTERFACES zif_prc_process.
 
-    CONSTANTS co_process_name TYPE zprc_process_name       VALUE 'PRC_TEST_MSG_HDLR'.
+    CONSTANTS co_process_name TYPE zprc_process_name       VALUE 'TEST_MSG_HDLR'.
     CONSTANTS co_class_name   TYPE zprc_process_impl_class VALUE 'ZCL_PRC_TEST_MSG_HDLR_PROC'.
 
     CONSTANTS: BEGIN OF state,

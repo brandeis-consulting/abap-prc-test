@@ -367,7 +367,7 @@ CLASS ltc_run_prepare IMPLEMENTATION.
 ENDCLASS.
 
 
-"! Send step header (F45.5) and links into the launchpad (F45.6). Nothing is sent.
+"! Send step header and links into the launchpad. Nothing is sent.
 CLASS ltc_send_and_links DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
 

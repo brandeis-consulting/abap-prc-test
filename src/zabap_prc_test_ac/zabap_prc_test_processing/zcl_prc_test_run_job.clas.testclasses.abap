@@ -216,7 +216,7 @@ ENDCLASS.
 
 
 "! The run job checks ZPRC_RUN 01 for its application, like initiateRun of the run app:
-"! a job template started directly in Application Jobs is no way around it (R12).
+"! a job template started directly in Application Jobs is no way around it.
 CLASS ltc_run_authorization DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
 
@@ -299,7 +299,7 @@ CLASS ltc_run_authorization IMPLEMENTATION.
 ENDCLASS.
 
 
-"! initiateRun of the run BO (Nr. 40.9). Template and parameters are checked before the run
+"! initiateRun of the run BO. Template and parameters are checked before the run
 "! is created: the save phase cannot change the run anymore, a run whose job cannot be
 "! scheduled would stay "planned". Nothing is committed here, so no job is ever scheduled.
 "! ZAJT_PRC_RETRY_JOB is a template of the core (the run job templates belong to the demos).
