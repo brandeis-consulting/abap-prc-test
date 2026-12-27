@@ -7,11 +7,11 @@ msgstr ""
 
 #: MESS/ZPRC_TEST_MSG_HDLR 004/TEXT, maxlen=73
 msgid "Declared failure header &1"
-msgstr "Deklarierte Fehler-Kopfmeldung &1"
+msgstr "Deklarierte Fehler-Kopfnachricht &1"
 
 #: MESS/ZPRC_TEST_MSG_HDLR 001/TEXT, maxlen=73
 msgid "Message &1"
-msgstr "Meldung &1"
+msgstr "Nachricht &1"
 
 #: MSAG/ZPRC_TEST_MSG_HDLR/STEXT, maxlen=60
 msgid "PRC Test: Message handler"

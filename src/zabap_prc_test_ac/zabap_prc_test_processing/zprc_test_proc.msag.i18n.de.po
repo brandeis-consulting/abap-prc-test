@@ -11,7 +11,7 @@ msgstr "Erzwungener Fehler in &1"
 
 #: MESS/ZPRC_TEST_PROC 001/TEXT, maxlen=73
 msgid "Message &1 &2 &3 &4"
-msgstr "Meldung &1 &2 &3 &4"
+msgstr "Nachricht &1 &2 &3 &4"
 
 #: MSAG/ZPRC_TEST_PROC/STEXT, maxlen=60
 msgid "PRC Test: Processing behavior"
