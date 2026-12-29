@@ -6,7 +6,7 @@ tests that need the engine, real RAP business objects, BAPIs with update tasks, 
 authorizations.
 
 Install it in a development system if you want to verify an installation or change ABAP-PRC. Not for productive
-systems. The kit installs `main` – the latest release.
+systems.
 
 ## Installation
 
@@ -61,8 +61,7 @@ The package `ZABAP_PRC_TEST_ERROR` shows how ABAP-PRC handles errors in a step:
   `rdisp/btctime`).
 - Restrict the periodic retry job (parameter `S_PROC`) to your business processes, otherwise it processes test objects as well.
 - All test classes use `RISK LEVEL HARMLESS`; tests that commit or schedule a real job clean up in `teardown`.
-
-- Leftover test and demo data: classrun `ZCL_PRC_DELETE_TEST_DEMO_DATA` of
+- Delete leftover test and demo data: run the class `ZCL_PRC_DELETE_TEST_DEMO_DATA` (F9 in ADT) of
   [abap-prc-tools](https://github.com/brandeis-consulting/abap-prc-tools).
 
 ## License
